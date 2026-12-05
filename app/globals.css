@@ -45,7 +45,8 @@
     --success: 152 62% 30%;
     /* Chart series. Data gets colour; chrome does not. Blue first, then
        orange, green, amber — distinct for colour-blind readers in that order. */
-    --chart-1: 217 91% 58%;
+    --sticky-yellow: 50 96% 80%; --sticky-green: 140 55% 82%; --sticky-blue: 212 90% 85%; --sticky-pink: 350 85% 87%; --sticky-purple: 262 80% 88%; --sticky-orange: 28 95% 82%; --sticky-grey: 0 0% 88%; --sticky-ink: 0 0% 12%;
+  --chart-1: 217 91% 58%;
     --chart-2: 22 92% 55%;
     --chart-3: 152 58% 42%;
     --chart-4: 40 94% 52%;
@@ -104,7 +105,8 @@
     --inverse-fg:    240 10% 8%;
 
     --success: 152 55% 45%;
-    --chart-1: 214 92% 64%;
+    --sticky-yellow: 48 55% 70%; --sticky-green: 140 32% 66%; --sticky-blue: 212 50% 72%; --sticky-pink: 350 48% 74%; --sticky-purple: 262 40% 76%; --sticky-orange: 28 58% 70%; --sticky-grey: 0 0% 70%; --sticky-ink: 0 0% 10%;
+  --chart-1: 214 92% 64%;
     --chart-2: 24 92% 60%;
     --chart-3: 152 50% 50%;
     --chart-4: 42 92% 58%;
@@ -839,3 +841,12 @@ html:not(:has(.app-glass)) .bg-inverse:not(:disabled):hover { filter: brightness
   margin-left: auto;
   margin-right: auto;
 }
+
+/* Whiteboards (0140). Stickies are paper: a colour of their own and dark ink in
+   both themes, the one deliberate exception to semantic tokens besides the A4
+   invoice sheet. A faint lift so a note reads as on top of the board. */
+.wb-sticky { box-shadow: 0 1px 2px hsl(0 0% 0% / 0.08), 0 2px 6px -2px hsl(0 0% 0% / 0.10); transition: box-shadow .15s ease; }
+.react-flow__node:hover .wb-sticky { box-shadow: 0 2px 4px hsl(0 0% 0% / 0.10), 0 6px 14px -4px hsl(0 0% 0% / 0.16); }
+.wb-handle { width: 7px !important; height: 7px !important; border: 0 !important; background: hsl(var(--border-strong)) !important; opacity: 0; transition: opacity .12s; }
+.react-flow__node:hover .wb-handle, .react-flow__node.selected .wb-handle { opacity: 1; }
+.wb-dots { background-color: hsl(var(--surface)); background-image: radial-gradient(hsl(var(--border-strong) / 0.55) 1px, transparent 1px); background-size: 14px 14px; }

@@ -5,7 +5,9 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { usePrivy } from '@privy-io/react-auth';
-import { ArrowLeft, AlertCircle } from 'lucide-react';
+import { AlertCircle, Presentation, ChevronRight } from 'lucide-react';
+import { loadRecords } from '@/lib/crm/data';
+import { setMindMapCompany } from '@/lib/crm/mindmaps';
 import { loadMindMap, saveMindMap, type MindMapGraph } from '@/lib/crm/mindmaps';
 import AppLoading from '@/components/ui/AppLoading';
 
@@ -32,6 +34,8 @@ export default function MindMapPage() {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState('');
+  const [orgId, setOrgId] = useState<string>('');
+  const [companies, setCompanies] = useState<{ id: string; name: string }[]>([]);
 
   useEffect(() => {
     if (!ready || !privy || !id) return;
@@ -39,6 +43,8 @@ export default function MindMapPage() {
       if (err || !map) { setError(err || 'Map not found.'); return; }
       setTitle(map.title);
       setInitial(map.graph);
+      setOrgId(map.organization_id ?? '');
+      if (map.organization_id && map.organization_name) setCompanies([{ id: map.organization_id, name: map.organization_name }]);
     });
   }, [ready, privy, id]);
 
@@ -78,21 +84,48 @@ export default function MindMapPage() {
   };
   useEffect(() => { renameSaved.current = title; /* eslint-disable-next-line */ }, [initial]);
 
+  // The customer list loads on first focus of the picker, not with the board.
+  const [listed, setListed] = useState(false);
+  const loadCompanies = () => {
+    if (listed || !privy) return;
+    setListed(true);
+    loadRecords(privy, 'companies').then((r) => {
+      if (r.live) setCompanies(r.rows.map((x: any) => ({ id: x.id, name: x.name })).filter((x) => x.name)
+        .sort((a, b) => a.name.localeCompare(b.name)));
+    });
+  };
+  const pickCompany = async (next: string) => {
+    if (!privy || !id) return;
+    const prev = orgId;
+    setOrgId(next);
+    const { error: err } = await setMindMapCompany(privy, id, next || null);
+    if (err) { setOrgId(prev); setError(err); }
+  };
+
   return (
     <>
-      <header className="h-16 shrink-0 flex items-center gap-3 px-6 2xl:px-8 page-head">
-        <Link href="/maps" aria-label="Back to maps"
-          className="h-8 w-8 -ml-1 inline-flex items-center justify-center rounded-lg text-tertiary hover:text-primary hover:bg-surface-hover transition-colors">
-          <ArrowLeft className="w-4 h-4" />
+      <header className="h-11 shrink-0 flex items-center gap-1.5 page-x border-b border-subtle page-head">
+        <Link href="/maps" className="inline-flex items-center gap-1.5 text-sm text-secondary hover:text-primary rounded px-1 -ml-1">
+          <Presentation className="w-4 h-4 text-tertiary" /> <span className="hidden sm:inline">Whiteboards</span>
         </Link>
+        <ChevronRight className="w-3.5 h-3.5 text-tertiary shrink-0" />
         <input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           onBlur={commitTitle}
           onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
-          aria-label="Map title"
-          className="text-md font-medium text-primary bg-transparent outline-none rounded px-1 -mx-1 hover:bg-surface-hover focus:bg-surface-hover min-w-0 flex-1 max-w-sm"
+          aria-label="Board title"
+          className="text-sm font-medium text-primary bg-transparent outline-none rounded px-1 hover:bg-surface-hover focus:bg-surface-hover min-w-0 flex-1 max-w-md"
         />
+        <label className="ml-auto flex items-center gap-1.5 text-2xs text-tertiary">
+          <span className="hidden sm:inline">Customer</span>
+          <select value={orgId} onFocus={loadCompanies} onMouseDown={loadCompanies} onChange={(e) => pickCompany(e.target.value)}
+            aria-label="Customer this board is about"
+            className="h-7 max-w-[11rem] rounded-md bg-surface ring-1 ring-subtle px-2 text-xs text-primary">
+            <option value="">None</option>
+            {companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </label>
       </header>
 
       {error && (

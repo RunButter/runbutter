@@ -279,6 +279,8 @@ const ALLOWED = new Set([
   // Mind maps (0067). The canvas autosaves, so save_mind_map is a write that
   // fires often — it is size-capped and shape-checked in SQL, not here.
   'get_mind_maps', 'get_mind_map', 'create_mind_map', 'save_mind_map', 'delete_mind_map',
+  // Whiteboards (0140): template boards and the linked customer.
+  'create_whiteboard', 'set_mind_map_company',
 ]);
 
 function db() {

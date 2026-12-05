@@ -260,6 +260,10 @@ export const NAV = [
     // Finance because it reads every object, custom ones included.
     { slug: 'insights', label: 'Insights', icon: 'BarChart3', href: '/insights' },
     { slug: 'docs', label: 'Docs', icon: 'FileText', href: '/docs' },
+    // Whiteboards (0140, was "Maps" under Tools): sticky notes, frames and board
+    // templates — a QBR, a renewal, a stakeholder map. A place to work, so it
+    // sits beside Docs rather than among utilities.
+    { slug: 'maps', label: 'Whiteboards', icon: 'Presentation', href: '/maps' },
     // Files sits beside Docs, not under Settings: it is a place to work, and
     // its whole value is that uploaded documents become searchable rows in the
     // same database as the ledger.
@@ -408,7 +412,6 @@ export const NAV = [
   // the first thing in the rail a list of tools rather than the business.
   // Collapsed here they are one click away and out of the way.
   { group: 'Tools', items: [
-    { slug: 'maps', label: 'Maps', icon: 'Waypoints', href: '/maps' },
     { slug: 'pdf', label: 'PDF tools', icon: 'FileStack', href: '/pdf' },
     { slug: 'qr', label: 'QR codes', icon: 'QrCode', href: '/qr' },
   ]},
