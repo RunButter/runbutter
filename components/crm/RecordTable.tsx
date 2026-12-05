@@ -47,6 +47,49 @@ export function FieldValue({ field, row }: { field: FieldDef; row: any }) {
   }
 }
 
+/*
+ * The "Calculate" row: one footer cell per column, clicked to cycle through
+ * what that column can honestly summarise. Numbers sum/average/min/max;
+ * everything else counts filled or empty cells. Computed over the rows on
+ * screen (after search and filters), because a total that disagrees with the
+ * visible list is the one number nobody can explain. Remembered per object.
+ */
+type Calc = '' | 'sum' | 'avg' | 'min' | 'max' | 'filled' | 'empty';
+const CALC_LABEL: Record<Calc, string> = { '': 'Calculate', sum: 'Sum', avg: 'Average', min: 'Min', max: 'Max', filled: 'Filled', empty: 'Empty' };
+const isNumeric = (f: FieldDef) => f.type === 'currency' || f.type === 'number';
+const cycleFor = (f: FieldDef): Calc[] => (isNumeric(f) ? ['', 'sum', 'avg', 'min', 'max'] : ['', 'filled', 'empty']);
+const blank = (v: unknown) => v === null || v === undefined || v === '';
+
+function calculate(f: FieldDef, rows: any[], c: Calc): string {
+  if (!c) return '';
+  if (c === 'filled' || c === 'empty') {
+    const n = rows.filter((r) => (c === 'empty') === blank(r[f.key])).length;
+    return n.toLocaleString();
+  }
+  const nums = rows.filter((r) => !blank(r[f.key])).map((r) => Number(r[f.key])).filter((n) => Number.isFinite(n));
+  if (nums.length === 0) return '—';
+  const v = c === 'sum' ? nums.reduce((a, b) => a + b, 0)
+    : c === 'avg' ? nums.reduce((a, b) => a + b, 0) / nums.length
+    : c === 'min' ? Math.min(...nums) : Math.max(...nums);
+  const out = v.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  return f.type === 'currency' ? '$' + out : out;
+}
+
+function useCalcs(slug: string) {
+  const key = 'rb-calc:' + slug;
+  const [calcs, setCalcs] = useState<Record<string, Calc>>({});
+  useEffect(() => {
+    try { setCalcs(JSON.parse(localStorage.getItem(key) || '{}')); } catch { setCalcs({}); }
+  }, [key]);
+  const cycle = (f: FieldDef) => setCalcs((prev) => {
+    const order = cycleFor(f);
+    const next = { ...prev, [f.key]: order[(order.indexOf(prev[f.key] ?? '') + 1) % order.length] };
+    try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* private mode */ }
+    return next;
+  });
+  return { calcs, cycle };
+}
+
 export default function RecordTable({ object, rows, onRowClick, canDelete, onDeleteSelected, onExportSelected }: {
   object: ObjectDef; rows: any[]; onRowClick?: (row: any) => void;
   canDelete?: boolean;
@@ -92,6 +135,7 @@ export default function RecordTable({ object, rows, onRowClick, canDelete, onDel
   // mid-word ("Senic…"). Rendered INSTEAD of the table, not beside it, so a
   // long list is not in the DOM twice.
   const phone = usePhone();
+  const { calcs, cycle } = useCalcs(object.slug);
   if (phone) return <RecordCards object={object} rows={rows} onRowClick={onRowClick} />;
 
   return (
@@ -156,6 +200,26 @@ export default function RecordTable({ object, rows, onRowClick, canDelete, onDel
             </tr>
           )}
         </tbody>
+        {rows.length > 0 && (
+          <tfoot className="group/foot">
+            <tr>
+              <td className="sticky bottom-0 z-10 bg-surface h-9 border-t border-r border-subtle" />
+              {object.fields.map((f) => {
+                const c = calcs[f.key] ?? '';
+                return (
+                  <td key={f.key} className={`sticky bottom-0 z-10 bg-surface h-9 px-1.5 border-t border-r border-subtle last:border-r-0 ${f.align === 'right' ? 'text-right' : ''}`}>
+                    <button type="button" onClick={() => cycle(f)} title="Click to change the calculation"
+                      className={`max-w-full h-7 px-1.5 rounded inline-flex items-center gap-1.5 text-xs transition-all hover:bg-surface-hover ${c ? 'text-primary' : 'text-tertiary opacity-0 group-hover/foot:opacity-100 focus:opacity-100'}`}>
+                      <span className="text-2xs text-tertiary">{CALC_LABEL[c]}</span>
+                      {c && <span className="tabular-nums font-mono truncate">{calculate(f, rows, c)}</span>}
+                    </button>
+                  </td>
+                );
+              })}
+              {onRowClick && <td className="sticky bottom-0 z-10 bg-surface border-t border-subtle" aria-hidden />}
+            </tr>
+          </tfoot>
+        )}
       </table>
 
       {/* Floating bulk-action bar */}

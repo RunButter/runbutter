@@ -1,4 +1,25 @@
+'use client';
+
 import type { ReactNode } from 'react';
+import { usePathname } from 'next/navigation';
+import { NAV } from '@/lib/crm/registry';
+import { ICON_REGISTRY } from '@/lib/crm/object-icons';
+
+/**
+ * The nav entry this page belongs to — LONGEST href match, so /finance/receipts
+ * gets Expenses' icon rather than Finance Overview's, the SectionTabs rule.
+ * Tabs count as their parent, so every tab of a section wears the same icon.
+ */
+function navIcon(path: string) {
+  let best: { len: number; icon: string } | null = null;
+  for (const g of NAV as any[]) for (const it of g.items) {
+    for (const href of [it.href, ...((it.tabs ?? []) as { href: string }[]).map((t) => t.href)]) {
+      const hit = path === href || path.startsWith(href.endsWith('/') ? href : href + '/');
+      if (hit && (!best || href.length > best.len)) best = { len: href.length, icon: it.icon };
+    }
+  }
+  return best ? ICON_REGISTRY[best.icon] : undefined;
+}
 
 // The single page header for every module.
 //
@@ -15,6 +36,7 @@ export default function PageHeader({ title, subtitle, count, badge, children }: 
   badge?: ReactNode;
   children?: ReactNode;
 }) {
+  const Icon = navIcon(usePathname() || '');
   // ONE GEOMETRY: h-16, everything on the centre line. This used to be
   // `pt-6 pb-4 items-start` while twenty-six pages hand-rolled `h-16
   // items-center`, so the title jumped six pixels and the actions changed
@@ -27,6 +49,9 @@ export default function PageHeader({ title, subtitle, count, badge, children }: 
   return (
     <header className="h-16 shrink-0 flex items-center gap-3 page-x">
       <div className="min-w-0 max-w-full flex items-center gap-2">
+        {/* The page's own nav icon, as in the rail — the header and the rail say
+            the same thing, so a glance tells you where you are. */}
+        {Icon && <Icon className="w-4 h-4 text-tertiary shrink-0" aria-hidden />}
         <h1 className="text-md font-medium text-primary truncate">{title}</h1>
         {count !== undefined && (
           <span className="text-2xs font-medium text-tertiary tabular-nums">{count}</span>
