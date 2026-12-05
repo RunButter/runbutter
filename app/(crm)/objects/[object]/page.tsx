@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { useLiveRefresh } from '@/lib/crm/live';
 import { notFound, useParams, useRouter } from 'next/navigation';
 import { usePrivy } from '@privy-io/react-auth';
-import { Plus, Search, Upload, Download, FileText, Table2, Columns3, CalendarDays, Sparkles, MoreHorizontal } from 'lucide-react';
+import { Plus, Search, Upload, Download, FileText, Table2, Columns3, CalendarDays, Sparkles, MoreHorizontal, LayoutGrid } from 'lucide-react';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { OBJECTS } from '@/lib/crm/registry';
 import { loadRecords, getRecord, deleteRecord, getWorkspace } from '@/lib/crm/data';
@@ -12,6 +12,7 @@ import { toCSV, downloadCSV } from '@/lib/crm/csv';
 import RecordTable from '@/components/crm/RecordTable';
 import RecordBoard from '@/components/crm/RecordBoard';
 import RecordCalendar from '@/components/crm/RecordCalendar';
+import RecordCardGrid from '@/components/crm/RecordCardGrid';
 import { boardFields, calendarField, type ViewKind } from '@/lib/crm/views';
 import RecordForm from '@/components/crm/RecordForm';
 import RecordDetail from '@/components/crm/RecordDetail';
@@ -203,7 +204,7 @@ export default function ObjectPage() {
   // The view actually rendered. Falling back rather than trusting `view` is what
   // makes a stale or hand-edited link degrade into a table instead of nothing.
   const activeView: ViewKind =
-    view === 'board' && groupKey ? 'board' : view === 'calendar' && calField ? 'calendar' : 'table';
+    view === 'board' && groupKey ? 'board' : view === 'calendar' && calField ? 'calendar' : view === 'cards' ? 'cards' : 'table';
 
   // Still resolving, or signed out and therefore unable to resolve: a custom
   // object must not 404 before its definition has had a chance to arrive.
@@ -255,10 +256,11 @@ export default function ObjectPage() {
         badge={<DataBadge live={live} />}
       >
         {/* A compact inline control, so it stays flat per the elevation rule. */}
-        {(groupable.length > 0 || calField) && (
+        {(
           <div className="flex items-center gap-0.5 p-0.5 rounded-md bg-surface-sunken">
             {([
               { k: 'table' as const, icon: Table2, label: 'Table', on: true },
+              { k: 'cards' as const, icon: LayoutGrid, label: 'Cards', on: true },
               { k: 'board' as const, icon: Columns3, label: 'Board', on: groupable.length > 0 },
               { k: 'calendar' as const, icon: CalendarDays, label: 'Calendar', on: !!calField },
             ]).filter((v) => v.on).map((v) => (
@@ -310,7 +312,7 @@ export default function ObjectPage() {
 
       {/* A table runs edge to edge inside the page panel, like a sheet; the
           board and calendar keep the gutter. */}
-      <div className={`flex-1 min-h-0 ${!loading && activeView !== 'board' && !(activeView === 'calendar' && calField) ? '' : 'page-x pt-3 pb-6'}`}>
+      <div className={`flex-1 min-h-0 ${!loading && activeView === 'table' ? '' : activeView === 'cards' ? 'page-x pt-3' : 'page-x pt-3 pb-6'}`}>
         {loading ? (
           <AppLoading />
         ) : activeView === 'board' ? (
@@ -319,6 +321,10 @@ export default function ObjectPage() {
           // sample-data case is covered by `privy` being null, which makes the
           // board read-only rather than writing to ids that do not exist.
           <RecordBoard object={object} rows={filtered} groupKey={groupKey} privy={live ? privy : null}
+            onOpen={(r) => (slug === 'projects' ? router.push(`/projects/${r.id}`) : setDetail(r))}
+            onChanged={reload} />
+        ) : activeView === 'cards' ? (
+          <RecordCardGrid object={object} rows={filtered} dateKey={calField?.key} privy={live ? privy : null}
             onOpen={(r) => (slug === 'projects' ? router.push(`/projects/${r.id}`) : setDetail(r))}
             onChanged={reload} />
         ) : activeView === 'calendar' && calField ? (

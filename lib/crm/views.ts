@@ -27,8 +27,8 @@
 
 import type { ObjectDef, FieldDef } from '@/lib/crm/types';
 
-export type ViewKind = 'table' | 'board' | 'calendar';
-export const VIEW_KINDS: ViewKind[] = ['table', 'board', 'calendar'];
+export type ViewKind = 'table' | 'cards' | 'board' | 'calendar';
+export const VIEW_KINDS: ViewKind[] = ['table', 'cards', 'board', 'calendar'];
 export const isViewKind = (v: string): v is ViewKind => (VIEW_KINDS as string[]).includes(v);
 
 /** The column a record falls into when its group field is empty. */
@@ -165,4 +165,114 @@ export function cardTitle(object: ObjectDef, row: any): string {
   const primary = object.fields.find((f) => f.primary) || object.fields[0];
   const v = primary ? row[primary.key] : null;
   return v === null || v === undefined || String(v).trim() === '' ? 'Untitled' : String(v);
+}
+
+
+// ── Cards: the "what needs me" view ─────────────────────────────────────────
+/*
+ * A grid of cards grouped by WHEN: Overdue, Today, This week, Later, No date.
+ * It answers the question a table makes you scroll for — what is late and what
+ * is next — and it works for every object with a date column, built-in or
+ * custom, for the same reason the board does: it reads ObjectDef only.
+ *
+ * "Done" is inferred from a status-like column, never stored: a paid invoice or
+ * a closed issue is not overdue however old its due date is. Only a closed set
+ * of words counts, so an unrecognised status stays open — wrong in the direction
+ * that still shows the row.
+ */
+export const DONE_WORDS = /^(done|paid|closed|complete|completed|won|lost|cancel+ed|resolved|archived|accepted|rejected|declined|shipped|delivered|returned|retired|signed|void|written[ _-]?off)$/i;
+
+export function statusField(object: ObjectDef): FieldDef | undefined {
+  return object.fields.find((f) => f.type === 'tags' && /^(status|stage|state)$/i.test(f.key));
+}
+
+export function isDone(object: ObjectDef, row: any): boolean {
+  const f = statusField(object);
+  return !!f && DONE_WORDS.test(String(row?.[f.key] ?? '').trim());
+}
+
+export type DueBucket = 'overdue' | 'today' | 'week' | 'later' | 'none';
+export const DUE_LABEL: Record<DueBucket, string> = {
+  overdue: 'Overdue', today: 'Today', week: 'Next 7 days', later: 'Later', none: 'No date',
+};
+const DUE_ORDER: DueBucket[] = ['overdue', 'today', 'week', 'later', 'none'];
+
+/** Local calendar day as YYYY-MM-DD — compared as strings, so no timezone drift. */
+export function localDay(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export function dueBucket(value: unknown, now: Date): DueBucket {
+  const s = typeof value === 'string' ? value.slice(0, 10) : '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return 'none';
+  const today = localDay(now);
+  if (s < today) return 'overdue';
+  if (s === today) return 'today';
+  const week = new Date(now); week.setDate(week.getDate() + 7);
+  return s <= localDay(week) ? 'week' : 'later';
+}
+
+/** Whole days between today and a date-only string; negative = late. */
+export function daysFrom(value: unknown, now: Date): number | null {
+  const s = typeof value === 'string' ? value.slice(0, 10) : '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
+  const [y, m, d] = s.split('-').map(Number);
+  const a = Date.UTC(y, m - 1, d);
+  const b = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((a - b) / 86400000);
+}
+
+/** "2 days late", "Yesterday", "Today", "Tomorrow", "In 5 days", else the date. */
+export function dueText(value: unknown, now: Date): string {
+  const n = daysFrom(value, now);
+  if (n === null) return '';
+  if (n === 0) return 'Today';
+  if (n === -1) return 'Yesterday';
+  if (n === 1) return 'Tomorrow';
+  if (n < 0) return `${-n} days late`;
+  if (n <= 14) return `In ${n} days`;
+  return String(value).slice(0, 10);
+}
+
+export type CardsTab = 'open' | 'due' | 'upcoming' | 'done' | 'all';
+
+/** Groups rows into the buckets that have something in them, sorted by date inside each. */
+export function cardGroups(object: ObjectDef, rows: any[], dateKey: string | undefined, tab: CardsTab, now: Date) {
+  const hasStatus = !!statusField(object);
+  const kept = rows.filter((r) => {
+    const done = hasStatus && isDone(object, r);
+    if (tab === 'done') return done;
+    if (tab === 'all') return true;
+    if (done) return false;
+    if (!dateKey) return true;
+    const b = dueBucket(r[dateKey], now);
+    if (tab === 'due') return b === 'overdue' || b === 'today';
+    if (tab === 'upcoming') return b === 'week' || b === 'later';
+    return true;
+  });
+  if (!dateKey || tab === 'done') return [{ key: 'all' as const, label: '', rows: kept }];
+  const by = new Map<DueBucket, any[]>();
+  for (const r of kept) {
+    const b = dueBucket(r[dateKey], now);
+    (by.get(b) ?? by.set(b, []).get(b)!).push(r);
+  }
+  return DUE_ORDER.filter((b) => by.has(b)).map((b) => ({
+    key: b, label: DUE_LABEL[b],
+    rows: by.get(b)!.sort((x, y) => String(x[dateKey] ?? '').localeCompare(String(y[dateKey] ?? ''))),
+  }));
+}
+
+/** Tab counts, so a tab says how much is behind it before you click. */
+export function cardCounts(object: ObjectDef, rows: any[], dateKey: string | undefined, now: Date) {
+  const c = { open: 0, due: 0, upcoming: 0, done: 0, all: rows.length };
+  const hasStatus = !!statusField(object);
+  for (const r of rows) {
+    if (hasStatus && isDone(object, r)) { c.done++; continue; }
+    c.open++;
+    if (!dateKey) continue;
+    const b = dueBucket(r[dateKey], now);
+    if (b === 'overdue' || b === 'today') c.due++;
+    else if (b === 'week' || b === 'later') c.upcoming++;
+  }
+  return c;
 }
