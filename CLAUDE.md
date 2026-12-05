@@ -370,6 +370,37 @@ PIECES did. Photo/video/audio/launcher: nothing for us.
   navigation, so unmounting calls `RunButterChat.hide()` — otherwise the bubble followed visitors into
   the app.
 
+## Whiteboards (0140) + Cards view + Ask AI (2026-12)
+Asked for "the whiteboards and other features" from the Accordee demo — the LOOK and the ideas, none
+of their code.
+- **Whiteboards = Maps, grown up** (`/maps`, nav label "Whiteboards", Workspace beside Docs). Same
+  `mind_maps` table and React Flow canvas as 0067; new node types `sticky` (seven paper colours,
+  `--sticky-*` tokens + `--sticky-ink` — paper, like the A4 sheet, the other deliberate exception to
+  semantic tokens), `frame` (zIndex −1) and `text`, all resizable. Bottom toolbar; double-click drops
+  a sticky. Text is edited inline and reported upward through `mindmap:rename`.
+- **Templates are data** (`lib/whiteboards/templates.ts`, ZERO imports): ten boards (QBR, account plan,
+  renewal, mutual action plan, pipeline review, stakeholder map, expansion map, onboarding check-in,
+  ICP, churn risk) built by one `columns()` layout so they look like one product and a frame always
+  fits its stickies. Content is prompts to replace, never invented facts. `personalise()` swaps the
+  "Customer ·" placeholder for the linked company.
+- **0140**: `organization_id` on `mind_maps` (checked against the BOARD'S workspace — a FK proves the
+  company exists, not that it is ours), `set_mind_map_company` (NULL clears — its own setter, the 0130
+  lesson), `create_whiteboard` (new name, NOT a parameter on `create_mind_map` — no overload), and
+  `mind_map_preview` computing the gallery thumbnail IN SQL (≤80 nodes → type/box/colour/40 chars).
+  A stored thumbnail would drift; `BoardThumb` draws the preview as SVG, no canvas library.
+  `createWhiteboard` falls back to the 0067 calls on a database without 0140.
+- **Cards view** (`?view=cards`, every object, `RecordCardGrid` + pure logic in `lib/crm/views.ts`):
+  grouped Overdue / Today / Next 7 days / Later / No date on the first date column, with Open · Due
+  now · Upcoming · Done tabs. "Done" = a status column matching `DONE_WORDS` (closed list; unknown
+  stays open). The checkbox writes the object's own done OPTION as a one-key update (0088) and is not
+  drawn when the status offers none. Dates compare as local `YYYY-MM-DD` strings.
+- **Calculate row** on `RecordTable`: per column, Sum/Average/Min/Max or Filled/Empty, over the rows
+  ON SCREEN, remembered per object in localStorage.
+- **Ask AI** (`/ask`): the Copilot as a page. It never runs a turn — it dispatches
+  `window` event `copilot:open` `{ text?, thread?, fresh? }` and the dock runs it, so there is still
+  ONE conversation path. A pending question waits for the dock to know the workspace. **⌘J / Ctrl+J**
+  toggles the dock anywhere. Any future "Quick chat" button should dispatch the same event.
+
 ## Booking pages (0135) — `docs/booking.md`
 Calendar → Booking pages: a Calendly alternative. `/book/<slug>` (public, framable, `?embed=1`) →
 pick a time → the person in People (source `booking`), a row in `meetings` (so the calendar shows it
@@ -1014,8 +1045,10 @@ address and country only — and companies had no phone/email/website column to 
   - **Settings is one centred 46rem column** (`main[data-area="settings"]`, set by the layout;
     Plans excluded). Card titles on dashboards sit in their own 44px row with a hairline under it.
   - Page header = a 44px toolbar (`h-11`, hairline under it) with a 14px `font-medium` title; actions
-    are `h-8`. Nav rail 13.5rem on `bg-surface-sunken`, 32px items, active = `bg-surface-hover`,
-    section labels small grey with a chevron. Tabs are 32px pills on hover/active, not underlines.
+    are `h-8`. `PageHeader` draws the page's NAV ICON beside the title (longest href match, tabs
+    inherit their section's), so header and rail agree. Nav rail 13.5rem, transparent on the grey
+    shell, 26px items, active = `bg-surface-hover`, section labels small grey with a chevron. Tabs
+    are 32px pills on hover/active, not underlines.
 - Geist Sans/Mono. **Hierarchy comes from SIZE and COLOUR, not weight.**
   Page and card titles are **`font-medium` (500)**; 600 everywhere read as heavy and flat, because
   when every rank is bold none of them is. `font-semibold` is for small emphasis inside a row (a
@@ -1826,6 +1859,8 @@ skills builder with zip import · `/ai-cost`, a public free tool · runway on th
 ## Owner actions outstanding (not code — things only the owner can do)
 These are the difference between "shipped" and "working", and every one of them
 is currently blocking something visible. Ask before assuming any is done.
+- **Run 0140** (Whiteboards: linked customer + gallery thumbnails; without it boards still work
+  and template boards still create, but the customer link is refused).
 - **Run 0139** (fixes three functions that are BROKEN IN PRODUCTION today: HR → Analytics,
   Cal.com booking webhooks, overdue-invoice reminders — see "Calling every function" below).
 - **Run 0135–0138** (booking pages, time & leave, receipts, surveys) — `npm run migrate`; book one
