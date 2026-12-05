@@ -80,7 +80,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       </div>
 
       <main className="flex-1 flex flex-col overflow-hidden">
-        <header className="lg:hidden h-16 shrink-0 flex items-center gap-2 px-6">
+        <header className="lg:hidden h-12 shrink-0 flex items-center gap-2 px-4 border-b border-subtle">
           <button aria-label="Open menu" onClick={() => setMobileOpen(true)} className="p-2 -ml-1 text-secondary hover:bg-surface-hover rounded-lg">
             <Menu className="w-5 h-5" />
           </button>

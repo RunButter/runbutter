@@ -76,7 +76,7 @@ function Sparkline({ data }: { data: number[] }) {
 }
 
 export default function StatCard({
-  label, value, sub, icon: Icon, tone, trend, spark, footer, href, className,
+  label, value, sub, tone, trend, spark, footer, href, className,
 }: StatCardProps) {
   const interactive = !!href;
   const TrendArrow = trend?.dir === 'up' ? ArrowUpRight : ArrowDownRight;
@@ -101,8 +101,9 @@ export default function StatCard({
             "Candidates" and "Interviews" no longer depend on the KPI grid
             dropping to two across on a phone to avoid truncating mid-word. */}
         <span className="flex items-center gap-1.5 min-w-0">
-          {Icon && <Icon className="w-3.5 h-3.5 shrink-0 text-tertiary hidden sm:block" />}
-          <span className="text-xs font-medium text-tertiary truncate">{label}</span>
+          {/* No icon: the label already says what it is (the prop is kept so
+              no caller breaks). */}
+          <span className="text-xs text-secondary truncate">{label}</span>
         </span>
         {trend && (
           <span className={cn(
@@ -123,7 +124,7 @@ export default function StatCard({
           balance, an overdue total) — a dashboard of green numbers says
           nothing, because when everything is highlighted nothing is. The
           sparkline still carries the tone. */}
-      <div className={cn('mt-2 text-xl sm:text-2xl font-medium tracking-tight tabular-nums whitespace-nowrap',
+      <div className={cn('mt-1.5 text-xl sm:text-2xl font-normal tracking-tight tabular-nums whitespace-nowrap',
         tone && /danger|warning/.test(tone) ? tone : 'text-primary')}>
         {value}
       </div>

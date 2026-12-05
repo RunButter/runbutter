@@ -30,7 +30,7 @@ function Item({ it, active, count, onNavigate }: { it: any; active: boolean; cou
       href={it.href}
       onClick={onNavigate}
       aria-current={active ? 'page' : undefined}
-      className={`flex items-center gap-2 h-8 pl-2 pr-2 rounded-md text-sm transition-colors duration-100 ${
+      className={`flex items-center gap-2 h-7 pl-2 pr-1.5 rounded-md text-sm transition-colors duration-100 ${
         active ? 'bg-surface-hover text-primary font-medium'
           : 'text-secondary hover:text-primary hover:bg-surface-hover'
       }`}
@@ -139,7 +139,7 @@ export default function NavRail({ onNavigate }: { onNavigate?: () => void }) {
   const isActive = (href: string) => pathname === href || pathname.startsWith(href + '/');
 
   return (
-    <aside className="w-[13.5rem] h-full shrink-0 bg-surface-sunken border-r border-subtle flex flex-col">
+    <aside className="w-[13.5rem] h-full shrink-0 flex flex-col">
       <DropdownMenu open={wsOpen} onOpenChange={onSwitcherOpenChange}>
         <DropdownMenuTrigger asChild>
           <button
@@ -181,7 +181,7 @@ export default function NavRail({ onNavigate }: { onNavigate?: () => void }) {
       <div className="px-2 pt-2 pb-1">
         <button
           onClick={() => window.dispatchEvent(new Event('runbutter:command'))}
-          className="w-full flex items-center gap-2 h-8 px-2 rounded-md text-sm text-tertiary bg-canvas border border-subtle hover:text-secondary transition-colors">
+          className="w-full flex items-center gap-2 h-8 px-2 rounded-md text-sm text-tertiary bg-surface border border-subtle hover:text-secondary transition-colors">
           <Search className="w-4 h-4 shrink-0" /> Search
           <span className="ml-auto flex gap-0.5" aria-hidden>
             <kbd className="size-4 inline-flex items-center justify-center rounded bg-surface-hover text-3xs font-sans text-tertiary leading-none">⌘</kbd>
@@ -194,23 +194,18 @@ export default function NavRail({ onNavigate }: { onNavigate?: () => void }) {
         {nav.map((g: any) => {
           if (g.pinned) {
             return (
-              <div key={g.group} className="px-2 mb-4 space-y-px">
+              <div key={g.group} className="px-2 mb-3 space-y-px">
                 {g.items.map((it: any) => <Item key={it.slug} it={it} active={navHrefs(it).some(isActive)} count={counts[it.slug]} onNavigate={() => { markSeen(it.slug); onNavigate?.(); }} />)}
               </div>
             );
           }
-          // Groups start CLOSED unless they hold the page you are on.
-          //
-          // Every group open meant ~40 links and a scrollbar before you had
-          // done anything — the rail was the densest thing on screen and buried
-          // the page beside it. Opening only the section you are working in
-          // shows six to ten, and an explicit toggle is remembered from then on.
-          // Before hydration localStorage is unreadable, so the same
-          // active-section default renders on the server and no group flashes.
-          const hasActive = g.items.some((it: any) => navHrefs(it).some(isActive));
-          const open = hydrated && g.group in collapsed ? !collapsed[g.group] : hasActive;
+          // Groups start OPEN, the whole map on one rail, the way the
+          // Accordee-style shell reads: rows are 26px, so it scans like a
+          // table of contents rather than a menu you have to excavate. A
+          // group someone collapsed stays collapsed (remembered per browser).
+          const open = hydrated && g.group in collapsed ? !collapsed[g.group] : true;
           return (
-            <div key={g.group} className="px-2 mb-3">
+            <div key={g.group} className="px-2 mb-2.5">
               <button
                 onClick={() => toggle(g.group)}
                 aria-expanded={open}
@@ -220,7 +215,7 @@ export default function NavRail({ onNavigate }: { onNavigate?: () => void }) {
                 <ChevronDown className={`w-3 h-3 transition-transform duration-150 ${open ? '' : '-rotate-90'}`} />
               </button>
               {open && (
-                <div className="mt-1 space-y-px">
+                <div className="mt-0.5 space-y-px">
                   {g.items.map((it: any) => <Item key={it.slug} it={it} active={navHrefs(it).some(isActive)} count={counts[it.slug]} onNavigate={() => { markSeen(it.slug); onNavigate?.(); }} />)}
                 </div>
               )}

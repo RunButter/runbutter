@@ -308,7 +308,9 @@ export default function ObjectPage() {
 
       <FilterBar object={object} rows={rows} value={filters} onChange={setFilters} />
 
-      <div className="flex-1 min-h-0 page-x pt-3 pb-6">
+      {/* A table runs edge to edge inside the page panel, like a sheet; the
+          board and calendar keep the gutter. */}
+      <div className={`flex-1 min-h-0 ${!loading && activeView !== 'board' && !(activeView === 'calendar' && calField) ? '' : 'page-x pt-3 pb-6'}`}>
         {loading ? (
           <AppLoading />
         ) : activeView === 'board' ? (

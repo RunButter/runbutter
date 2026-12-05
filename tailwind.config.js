@@ -24,6 +24,7 @@ module.exports = {
         mono: ['var(--font-geist-mono)', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
       },
       colors: {
+        chart: { 1: hsl('--chart-1'), 2: hsl('--chart-2'), 3: hsl('--chart-3'), 4: hsl('--chart-4') },
         canvas: glass('--canvas', '--canvas-a'),
         surface: {
           DEFAULT: glass('--surface', '--surface-a'),

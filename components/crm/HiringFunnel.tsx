@@ -29,7 +29,7 @@ export default function HiringFunnel({ stages }: { stages: { key: string; label:
                 sparklines out of StatCard. An empty track is the honest answer. */}
             {s.count > 0 && (
               <div
-                className="h-full rounded-md bg-accent transition-all duration-500"
+                className="h-full rounded-md bg-chart-1 transition-all duration-500"
                 style={{
                   width: `${Math.max(4, (s.count / max) * 100)}%`,
                   // Capped below 1: the final stage was a solid slab that pulled

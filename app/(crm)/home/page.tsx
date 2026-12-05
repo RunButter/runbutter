@@ -140,43 +140,41 @@ export default function WorkspaceHome() {
 
           {/* Cashflow + hiring funnel */}
           {(showCash || showHiring) && <div className="grid lg:grid-cols-3 gap-4">
-            {showCash && <div className={`${showHiring ? 'lg:col-span-2' : 'lg:col-span-3'} card-surface p-5`}>
-              <div className="flex items-center justify-between mb-1">
-                <div>
-                  <h3 className="text-base font-medium text-primary">Cashflow</h3>
-                  <p className="text-xs text-tertiary">Revenue vs costs · last 12 months</p>
-                </div>
-                <div className="flex items-center gap-4 text-2xs font-semibold">
-                  <span className="inline-flex items-center gap-1.5 text-secondary"><span className="w-2.5 h-2.5 rounded-sm bg-inverse" /> Revenue</span>
-                  <span className="inline-flex items-center gap-1.5 text-secondary"><span className="w-2.5 h-2.5 rounded-sm bg-strong" /> Costs</span>
-                </div>
+            {showCash && <div className={`${showHiring ? 'lg:col-span-2' : 'lg:col-span-3'} card-surface overflow-hidden`}>
+              <div className="flex items-center justify-between px-4 h-11 border-b border-subtle">
+                <h3 className="text-sm font-medium text-primary">Cashflow <span className="text-tertiary font-normal">· last 12 months</span></h3>
               </div>
+              <div className="px-4 pt-3 pb-4">
+                <div className="flex items-center gap-4 text-2xs">
+                  <span className="inline-flex items-center gap-1.5 text-secondary"><span className="w-2.5 h-2.5 rounded-sm bg-chart-1" /> Revenue</span>
+                  <span className="inline-flex items-center gap-1.5 text-secondary"><span className="w-2.5 h-2.5 rounded-sm bg-chart-2" /> Costs</span>
+                </div>
               {loading || !fin ? (
                 <AppLoading />
               ) : (
                 <FinanceChart series={fin.series} />
               )}
+              </div>
             </div>}
 
-            {showHiring && <div className={`${showCash ? '' : 'lg:col-span-3'} card-surface p-5 flex flex-col`}>
-              <div className="flex items-center justify-between mb-3">
-                <div>
-                  <h3 className="text-base font-medium text-primary">Hiring funnel</h3>
-                  <p className="text-xs text-tertiary">Candidates by stage</p>
-                </div>
-                <Link href="/dashboard/pipeline" className="text-xs font-medium text-secondary hover:text-primary transition-colors inline-flex items-center gap-0.5">Pipeline <ArrowRight className="w-3 h-3" /></Link>
+            {showHiring && <div className={`${showCash ? '' : 'lg:col-span-3'} card-surface overflow-hidden flex flex-col`}>
+              <div className="flex items-center justify-between px-4 h-11 border-b border-subtle">
+                <h3 className="text-sm font-medium text-primary">Hiring funnel</h3>
+                <Link href="/dashboard/pipeline" className="text-xs text-secondary hover:text-primary transition-colors inline-flex items-center gap-0.5">Pipeline <ArrowRight className="w-3 h-3" /></Link>
               </div>
+              <div className="p-4 flex-1">
               {loading || !hr ? (
                 <AppLoading />
               ) : (
                 <HiringFunnel stages={hr.funnel} />
               )}
+              </div>
             </div>}
           </div>}
 
           {/* Explore pillars */}
           {pillars.length > 0 && <div>
-            <h2 className="text-base font-medium text-primary mb-3">Jump back in</h2>
+            <h2 className="text-sm font-medium text-primary mb-2.5">Jump back in</h2>
             <div className="grid grid-cols-3 lg:grid-cols-5 gap-2.5">
               {pillars.map((p) => (
                 <Link key={p.label} href={p.href} className="group card-surface p-4 hover:ring-strong hover:shadow-elevated transition-all">
@@ -194,8 +192,8 @@ export default function WorkspaceHome() {
           {(showCash || showHiring) && <div className={`grid ${showCash && showHiring ? 'lg:grid-cols-2' : ''} gap-4`}>
             {/* Recent applications */}
             {showHiring && <div className="card-surface overflow-hidden">
-              <div className="flex items-center justify-between px-5 h-12 border-b border-subtle">
-                <h3 className="text-base font-medium text-primary">Recent applications</h3>
+              <div className="flex items-center justify-between px-4 h-11 border-b border-subtle">
+                <h3 className="text-sm font-medium text-primary">Recent applications</h3>
                 <Link href="/dashboard/candidates" className="text-xs font-medium text-secondary hover:text-primary transition-colors inline-flex items-center gap-0.5">All <ArrowRight className="w-3 h-3" /></Link>
               </div>
               <div className="divide-y divide-subtle">
@@ -222,8 +220,8 @@ export default function WorkspaceHome() {
 
             {/* Recent transactions */}
             {showCash && <div className="card-surface overflow-hidden">
-              <div className="flex items-center justify-between px-5 h-12 border-b border-subtle">
-                <h3 className="text-base font-medium text-primary">Recent transactions</h3>
+              <div className="flex items-center justify-between px-4 h-11 border-b border-subtle">
+                <h3 className="text-sm font-medium text-primary">Recent transactions</h3>
                 <Link href="/finance/transactions" className="text-xs font-medium text-secondary hover:text-primary transition-colors inline-flex items-center gap-0.5">All <ArrowRight className="w-3 h-3" /></Link>
               </div>
               <div className="divide-y divide-subtle">

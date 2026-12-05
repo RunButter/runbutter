@@ -43,6 +43,12 @@
     --inverse-fg:    0 0% 100%;
 
     --success: 152 62% 30%;
+    /* Chart series. Data gets colour; chrome does not. Blue first, then
+       orange, green, amber — distinct for colour-blind readers in that order. */
+    --chart-1: 217 91% 58%;
+    --chart-2: 22 92% 55%;
+    --chart-3: 152 58% 42%;
+    --chart-4: 40 94% 52%;
     --warning: 35 92% 42%;
     --danger:  0 72% 51%;
 
@@ -98,6 +104,10 @@
     --inverse-fg:    240 10% 8%;
 
     --success: 152 55% 45%;
+    --chart-1: 214 92% 64%;
+    --chart-2: 24 92% 60%;
+    --chart-3: 152 50% 50%;
+    --chart-4: 42 92% 58%;
     --warning: 35 90% 55%;
     --danger:  0 72% 62%;
 
@@ -655,7 +665,7 @@ html:has(.app-glass) {
      brand, which overrides these four on its branded surfaces. */
   --accent: 0 0% 9%; --accent-fg: 0 0% 100%; --accent-soft: 0 0% 95.5%; --accent-text: 0 0% 9%;
 
-  --canvas:         0 0% 100%;
+  --canvas:         0 0% 97.6%;   /* the SHELL: grey; inside <main> it is white (below) */
   --surface:        0 0% 100%;
   --surface-hover:  0 0% 95.5%;
   --surface-sunken: 0 0% 98%;
@@ -676,7 +686,7 @@ html:has(.app-glass) {
 }
 html.dark:has(.app-glass) {
   --accent: 0 0% 96%; --accent-fg: 0 0% 9%; --accent-soft: 0 0% 14%; --accent-text: 0 0% 96%;
-  --canvas:         0 0% 4%;
+  --canvas:         0 0% 3%;
   --surface:        0 0% 7%;
   --surface-hover:  0 0% 12%;
   --surface-sunken: 0 0% 5.5%;
@@ -693,6 +703,27 @@ html.dark:has(.app-glass) {
 }
 
 .app-glass { background-color: hsl(var(--canvas)); }
+
+/* THE PANEL. The rail sits on the grey shell; the page is a white sheet
+   inset beside it, with a hairline and an 8px corner. Done by re-pointing
+   --canvas inside <main> (and the copilot dock), so every page that paints
+   bg-canvas is white with no edit, and the rail outside keeps the grey. */
+.app-glass > main, .app-glass > aside { --canvas: var(--surface); }
+@media (min-width: 1024px) {
+  .app-glass > main {
+    margin: 0.375rem 0.375rem 0.375rem 0;
+    border-radius: calc(var(--radius) + 2px);
+    box-shadow: 0 0 0 1px hsl(var(--border-subtle)), 0 1px 2px 0 hsl(0 0% 0% / 0.03);
+    background-color: hsl(var(--surface));
+  }
+  .app-glass > aside {
+    margin: 0.375rem 0.375rem 0.375rem 0;
+    border-radius: calc(var(--radius) + 2px);
+    box-shadow: 0 0 0 1px hsl(var(--border-subtle));
+    border-left: 0 !important;
+    background-color: hsl(var(--surface)) !important;
+  }
+}
 
 /* Cards in light mode used to rely on shadow alone (ring-transparent). The
    hairline is in --shadow-card now, so a ring on top would draw it twice. */
@@ -797,3 +828,14 @@ html:not(:has(.app-glass)) .bg-inverse:not(:disabled):hover { filter: brightness
    this is one line instead of two hundred. */
 .app-glass .rounded-xl, html:has(.app-glass) [role="dialog"].rounded-xl { border-radius: calc(var(--radius) + 1px); }
 .app-glass .rounded-2xl { border-radius: calc(var(--radius) + 3px); }
+
+/* SETTINGS read as a form, not a dashboard: one centred column, the way a
+   settings screen is laid out everywhere people already know. The layout
+   marks the area (data-area="settings"; Plans is excluded, it is a pricing
+   grid), and each page's direct content blocks centre at 46rem. */
+.app-glass main[data-area="settings"] .page-pad > *,
+.app-glass main[data-area="settings"] .page-body > * {
+  max-width: 46rem;
+  margin-left: auto;
+  margin-right: auto;
+}

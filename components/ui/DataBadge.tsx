@@ -12,7 +12,8 @@
 export default function DataBadge({ live }: { live: boolean }) {
   if (live) return null;
   return (
-    <span className="shrink-0 whitespace-nowrap text-3xs font-medium px-1.5 py-0.5 rounded-md bg-warning/10 text-warning">
+    <span className="shrink-0 whitespace-nowrap inline-flex items-center gap-1 text-2xs px-1.5 h-5 rounded-md bg-surface-hover text-secondary ring-1 ring-subtle">
+      <span className="w-1.5 h-1.5 rounded-full bg-warning" />
       Sample data
     </span>
   );

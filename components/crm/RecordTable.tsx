@@ -95,35 +95,39 @@ export default function RecordTable({ object, rows, onRowClick, canDelete, onDel
   if (phone) return <RecordCards object={object} rows={rows} onRowClick={onRowClick} />;
 
   return (
-    <div className="h-full overflow-auto card-surface">
+    <div className="h-full overflow-auto">
       <table className="w-full text-sm border-separate border-spacing-0">
         <thead>
           <tr>
-            <th className="sticky top-0 z-10 bg-surface-sunken w-9 px-3 h-9 border-b border-subtle">
+            <th className="sticky top-0 z-10 bg-surface w-10 px-3 h-9 border-b border-r border-subtle">
               <input ref={headRef} type="checkbox" checked={allSelected} onChange={toggleAll} className="rounded border-strong accent-accent cursor-pointer" />
             </th>
             {object.fields.map((f) => (
               <th key={f.key} style={{ minWidth: f.width }}
-                className={`sticky top-0 z-10 bg-surface-sunken px-3.5 h-11 text-2xs font-medium uppercase tracking-wide text-tertiary border-b border-subtle ${f.align === 'right' ? 'text-right' : 'text-left'}`}>
+                className={`sticky top-0 z-10 bg-surface px-3 h-9 text-xs font-normal text-secondary border-b border-r border-subtle last:border-r-0 whitespace-nowrap ${f.align === 'right' ? 'text-right' : 'text-left'}`}>
                 {f.label}
               </th>
             ))}
             {/* Spacer for the row-open chevron below. */}
-            {onRowClick && <th className="sticky top-0 z-10 bg-surface-sunken w-9 border-b border-subtle" aria-hidden />}
+            {onRowClick && <th className="sticky top-0 z-10 bg-surface w-9 border-b border-subtle" aria-hidden />}
           </tr>
         </thead>
         <tbody>
-          {rows.map((r) => {
+          {rows.map((r, idx) => {
             const on = selected.has(r.id);
             return (
               <tr key={r.id} onClick={() => onRowClick?.(r)}
                 className={`group transition-colors ${onRowClick ? 'cursor-pointer' : ''} ${on ? 'bg-accent/[0.06]' : 'hover:bg-surface-hover'}`}>
-                <td className="px-3.5 h-12 border-b border-subtle" onClick={(e) => e.stopPropagation()}>
-                  <input type="checkbox" checked={on} onChange={() => toggle(r.id)}
-                    className={`rounded border-strong accent-accent cursor-pointer transition-opacity ${on ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`} />
+                {/* The row number until you reach for the row, then its checkbox —
+                    a spreadsheet's left gutter, so a long list is countable at a
+                    glance and selection costs no extra column. */}
+                <td className="relative px-3 h-10 border-b border-r border-subtle text-center" onClick={(e) => e.stopPropagation()}>
+                  <span className={`text-2xs text-tertiary tabular-nums transition-opacity ${on ? 'opacity-0' : 'group-hover:opacity-0'}`}>{idx + 1}</span>
+                  <input type="checkbox" checked={on} onChange={() => toggle(r.id)} aria-label="Select row"
+                    className={`absolute inset-0 m-auto rounded border-strong accent-accent cursor-pointer transition-opacity ${on ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`} />
                 </td>
                 {object.fields.map((f) => (
-                  <td key={f.key} className={`px-3.5 h-12 border-b border-subtle ${f.align === 'right' ? 'text-right' : ''}`}>
+                  <td key={f.key} className={`px-3 h-10 border-b border-r border-subtle last:border-r-0 ${f.align === 'right' ? 'text-right' : ''}`}>
                     <FieldValue field={f} row={r} />
                   </td>
                 ))}
@@ -133,7 +137,7 @@ export default function RecordTable({ object, rows, onRowClick, canDelete, onDel
                     focus makes "this opens" discoverable without adding a column
                     of permanent visual noise. */}
                 {onRowClick && (
-                  <td className="px-2 h-12 border-b border-subtle text-right">
+                  <td className="px-2 h-10 border-b border-subtle text-right">
                     <ChevronRight className="w-4 h-4 text-tertiary opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity inline-block" />
                   </td>
                 )}

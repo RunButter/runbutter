@@ -996,11 +996,23 @@ address and country only — and companies had no phone/email/website column to 
   to join it. The marketing site keeps the old tokens and the liquid-metal chrome.
   - White canvas AND white cards; a card is a 1px hairline (`--shadow-card` is a 1px ring), never a
     lit rim, gradient, glow or blur. `--radius` 0.5rem in the app (`rounded-xl` ≈ 9px, `-2xl` ≈ 11px).
+  - **The page is a white PANEL inset on a grey shell.** The rail sits on `--canvas` (97.6% grey);
+    `.app-glass > main` (and the copilot dock) re-points `--canvas` to `--surface`, so every page
+    that paints `bg-canvas` is white with no edit, and on `lg` the panel gets a 6px inset, a
+    hairline and a 10px corner. Don't paint the rail a colour of its own — it IS the shell.
   - **The accent is INK** (near-black; near-white in dark) inside the app. Primary buttons, the active
-    state, the logo tile, chart series and deal amounts are black, not emerald. **Colour means
-    something or it is not there**: success/warning/danger, a stage dot, a workspace's own brand
-    (`lib/brand/theme.ts` overrides the accent on its branded surfaces). A KPI value is black unless
-    the news is bad. No sparkle icons on chrome, no gradient fills, no tinted icon tiles.
+    state, the logo tile and deal amounts are black, not emerald. **Colour is for DATA and MEANING**:
+    chart series use `--chart-1..4` (`bg-chart-1`, blue → orange → green → amber), plus
+    success/warning/danger, stage dots, and a workspace's own brand (`lib/brand/theme.ts` overrides
+    the accent on its branded surfaces). A KPI value is black, regular weight, no icon, unless the
+    news is bad. No sparkle icons on chrome, no gradient fills, no tinted icon tiles. "Sample data"
+    is a grey chip with an amber dot, not an amber pill.
+  - **Rail groups start OPEN** (26px rows) — the whole product on one rail, like a table of
+    contents. A group someone collapses stays collapsed (`hb-nav-collapsed`).
+  - **Tables are sheets**: edge to edge in the panel (no card around them), normal-case `text-xs`
+    headers, column dividers, 40px rows, and a row-number gutter that becomes the checkbox on hover.
+  - **Settings is one centred 46rem column** (`main[data-area="settings"]`, set by the layout;
+    Plans excluded). Card titles on dashboards sit in their own 44px row with a hairline under it.
   - Page header = a 44px toolbar (`h-11`, hairline under it) with a 14px `font-medium` title; actions
     are `h-8`. Nav rail 13.5rem on `bg-surface-sunken`, 32px items, active = `bg-surface-hover`,
     section labels small grey with a chevron. Tabs are 32px pills on hover/active, not underlines.

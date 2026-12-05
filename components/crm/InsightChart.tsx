@@ -24,7 +24,7 @@ const fmt = (n: number, currency: boolean) => {
   return currency ? `$${s}` : s;
 };
 
-const ACCENT = 'hsl(var(--accent))';
+const ACCENT = 'hsl(var(--chart-1))';
 
 export default function InsightChart({ buckets, kind, currency = false, total }: {
   buckets: Bucket[]; kind: ChartKind; currency?: boolean; total: number;
