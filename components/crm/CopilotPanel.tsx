@@ -143,8 +143,8 @@ export default function CopilotPanel() {
     taRef.current?.focus();
   };
 
-  const submit = async () => {
-    const msg = input.trim();
+  const submit = async (override?: string) => {
+    const msg = (typeof override === 'string' ? override : input).trim();
     if (!msg || !privy || !ws || busy) return;
 
     // A thread is created lazily on the first message, so opening the panel and
@@ -238,6 +238,50 @@ export default function CopilotPanel() {
 
   const toggle = (v: boolean) => { setOpen(v); if (wideNow()) localStorage.setItem(KEY_OPEN, v ? '1' : '0'); };
 
+  // Any screen can hand the dock a question or a thread (the Ask page, a
+  // "Quick chat" button) by dispatching `copilot:open`. The dock stays the ONE
+  // place a conversation runs, so approvals, live steps and history behave the
+  // same however it was opened.
+  // Held until the next render (so a `fresh` reset has landed) and until the
+  // workspace is known — the Ask page can fire before the dock has resolved it.
+  const [pending, setPending] = useState<string | null>(null);
+  const submitRef = useRef(submit);
+  submitRef.current = submit;
+  useEffect(() => {
+    if (!pending || !ws || !privy || busy) return;
+    const t = pending;
+    setPending(null);
+    submitRef.current(t);
+  }, [pending, ws, privy, busy]);
+  const openThreadRef = useRef(openThread);
+  openThreadRef.current = openThread;
+  useEffect(() => {
+    const on = async (e: Event) => {
+      const d = ((e as CustomEvent).detail || {}) as { text?: string; thread?: string; fresh?: boolean };
+      setOpen(true);
+      if (wideNow()) localStorage.setItem(KEY_OPEN, '1');
+      if (d.thread) { await openThreadRef.current(d.thread); return; }
+      if (d.fresh) { setThread_(null); setShowThreads(false); setLiveSteps([]); setError(''); }
+      if (d.text) setPending(d.text);
+      else setTimeout(() => taRef.current?.focus(), 50);
+    };
+    // ⌘J / Ctrl+J toggles the dock from anywhere — the quick-chat key.
+    const key = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'j') {
+        e.preventDefault();
+        setOpen((o) => {
+          const next = !o;
+          if (wideNow()) localStorage.setItem(KEY_OPEN, next ? '1' : '0');
+          if (next) setTimeout(() => taRef.current?.focus(), 50);
+          return next;
+        });
+      }
+    };
+    window.addEventListener('copilot:open', on);
+    window.addEventListener('keydown', key);
+    return () => { window.removeEventListener('copilot:open', on); window.removeEventListener('keydown', key); };
+  }, []);
+
   if (!ready || !privy) return null;
 
   if (!open) {
@@ -320,7 +364,7 @@ export default function CopilotPanel() {
 
       <div className="shrink-0 p-3 pt-0">
         <Composer
-          value={input} onChange={setInput} onSubmit={submit} busy={busy}
+          value={input} onChange={setInput} onSubmit={() => submit()} busy={busy}
           taRef={taRef} pageLabel={pageLabel}
           autonomy={thread?.autonomy ?? 'suggest'} onFlip={thread ? flipAutonomy : undefined}
         />
@@ -344,7 +388,7 @@ function Notice({ children, tone = 'muted' }: { children: React.ReactNode; tone?
 function Empty({ label, onPick }: { label: string; onPick: (s: string) => void }) {
   // Suggestions that use the CURRENT SCREEN, because a generic starter list is
   // the part of every assistant nobody clicks.
-  const here = label ? `What should I know about ${label.toLowerCase()} right now?` : 'What changed in the workspace this week?';
+  const here = label && label !== 'Ask AI' ? `What should I know about ${label.toLowerCase()} right now?` : 'What changed in the workspace this week?';
   const picks = [here, 'Which clients owe us money?', 'Draft a follow-up to the oldest open deal'];
   return (
     <div className="pt-6">
