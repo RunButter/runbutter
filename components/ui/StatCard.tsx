@@ -119,7 +119,12 @@ export default function StatCard({
           as "$304,6…" — a number with its last digits cut off is worse than no
           number. The sparkline moves down beside the quiet sub-line, where
           giving way costs nothing. */}
-      <div className={cn('mt-2 sm:mt-3 text-2xl sm:text-stat font-medium tracking-tight tabular-nums whitespace-nowrap', tone || 'text-primary')}>
+      {/* The figure is black. Colour is kept for BAD news only (a negative
+          balance, an overdue total) — a dashboard of green numbers says
+          nothing, because when everything is highlighted nothing is. The
+          sparkline still carries the tone. */}
+      <div className={cn('mt-2 text-xl sm:text-2xl font-medium tracking-tight tabular-nums whitespace-nowrap',
+        tone && /danger|warning/.test(tone) ? tone : 'text-primary')}>
         {value}
       </div>
       {(sub || (spark && spark.length >= 2)) && (

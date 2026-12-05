@@ -143,7 +143,8 @@
      and flips layouts to their tablet shape on a laptop). Scoped with :has()
      to pages that render the app shell, so the marketing site, public
      documents and careers pages keep the normal root. */
-  html:has(.app-glass) { font-size: 110%; }
+  /* The app shell sets its own root size — see the "app shell" block at the
+     end of this file. */
 
   body {
     @apply bg-canvas text-primary antialiased;
@@ -620,97 +621,136 @@
 
 
 /* ============================================================================
-   Glass + liquid metal.
+   The app shell: flat, white, hairline.
    ----------------------------------------------------------------------------
-   The app shells (CRM and HR layouts) carry `.app-glass`. Inside it the canvas
-   token goes clear, surfaces go translucent (tailwind.config `glass()`), and
-   anything that floats — a card, a popover, a dialog — frosts what is behind
-   it. Outside it (marketing, public documents, careers) every token is the
-   ordinary opaque colour, so nothing a customer prints or a candidate reads
-   turns into frosted glass by accident.
+   The app shells (CRM and HR layouts) carry `.app-glass` (the name is
+   historical — it used to frost every card and paint the primary button as
+   chrome). Since 2026-12 the product reads like a well-made desktop tool: one
+   white canvas, a slightly grey sidebar, 1px hairlines instead of shadows,
+   small radii, dense 14px type and a flat near-black primary. Depth comes from
+   BORDERS, never from blur or drop shadows.
 
-   Why a scope and not new classes: forty-odd screens already say bg-surface
-   and shadow-card. Restyling the meaning of those words restyles every screen
-   at once, including the ones nobody remembers to open.
+   Why a scope and not new classes: a hundred-odd screens already say
+   bg-surface, shadow-card, page-x and bg-inverse. Changing what those words
+   MEAN restyles every screen at once, including the ones nobody remembers to
+   open, and custom objects get it for free.
+
+   The tokens hang off `html:has(.app-glass)` rather than `.app-glass` itself
+   because menus, dialogs and tooltips PORTAL into <body>, outside the shell
+   div; scoped to the div they kept the old palette and looked pasted in.
+   Outside the app (marketing, public documents, careers) nothing changes.
 
    Plain CSS after the layers on purpose, so these win over utilities of the
    same specificity without !important.
    ========================================================================== */
-.app-glass {
-  /* ONE colour behind everything. The first version pooled three radial
-     gradients under a fixed attachment and frosted every card with
-     backdrop-filter — it looked like glass and it repainted the whole window
-     on every scroll. Over a single flat colour a blur has nothing to show, so
-     cards are near-opaque sheets with a lit rim instead: the same look, at the
-     cost of a box-shadow. */
-  --canvas-a: 0;
-  --surface-a: 0.92;
-  --tint-a: 0.7;
-  --shadow-card:
-    inset 0 1px 0 0 hsl(0 0% 100% / 0.9),
-    0 0 0 1px hsl(225 20% 20% / 0.06),
-    0 1px 2px 0 hsl(225 25% 20% / 0.05),
-    0 6px 20px -8px hsl(225 25% 20% / 0.10);
-  --shadow-elevated:
-    inset 0 1px 0 0 hsl(0 0% 100% / 0.95),
-    0 0 0 1px hsl(225 20% 20% / 0.08),
-    0 2px 4px -1px hsl(225 25% 20% / 0.06),
-    0 14px 32px -12px hsl(225 25% 20% / 0.18);
-  --shadow-popover:
-    inset 0 1px 0 0 hsl(0 0% 100% / 0.8),
-    0 0 0 1px hsl(225 20% 20% / 0.10),
-    0 20px 48px -16px hsl(225 30% 15% / 0.28);
-  background-color: hsl(225 22% 95%);
+html:has(.app-glass) {
+  /* Density. The scale is rem, so one root size moves type, spacing, icons and
+     control heights together: text-sm lands on 14px, h-10 on 37.5px. The old
+     110% root was a fix for an 80%-zoom feel at the previous scale; this is
+     the deliberate dense desktop look instead. */
+  font-size: 93.75%;
+
+  --canvas:         0 0% 100%;
+  --surface:        0 0% 100%;
+  --surface-hover:  0 0% 95.5%;
+  --surface-sunken: 0 0% 98%;
+  --border-subtle:  0 0% 91%;
+  --border-strong:  0 0% 83%;
+  --text-primary:   0 0% 9%;
+  --text-secondary: 0 0% 32%;
+  --text-tertiary:  0 0% 45%;   /* 4.6:1 on white — still AA at 11px */
+  --inverse:        0 0% 9%;
+  --inverse-fg:     0 0% 100%;
+  --radius: 0.5rem;             /* controls 6px, cards 8–12px */
+
+  /* "Shadows" are hairlines. A card is a white sheet with a 1px edge and the
+     faintest contact shadow, which is what makes a dense screen calm. */
+  --shadow-card: 0 0 0 1px hsl(var(--border-subtle)), 0 1px 2px 0 hsl(0 0% 0% / 0.03);
+  --shadow-elevated: 0 0 0 1px hsl(var(--border-subtle)), 0 2px 6px -2px hsl(0 0% 0% / 0.08);
+  --shadow-popover: 0 0 0 1px hsl(var(--border-subtle)), 0 12px 32px -12px hsl(0 0% 0% / 0.18), 0 2px 6px -2px hsl(0 0% 0% / 0.06);
 }
-.dark .app-glass {
-  --surface-a: 0.9;
-  --tint-a: 0.75;
-  --shadow-card:
-    inset 0 1px 0 0 hsl(0 0% 100% / 0.06),
-    0 0 0 1px hsl(0 0% 100% / 0.07),
-    0 6px 20px -8px hsl(0 0% 0% / 0.55);
-  --shadow-elevated:
-    inset 0 1px 0 0 hsl(0 0% 100% / 0.09),
-    0 0 0 1px hsl(0 0% 100% / 0.1),
-    0 14px 32px -12px hsl(0 0% 0% / 0.65);
-  --shadow-popover:
-    inset 0 1px 0 0 hsl(0 0% 100% / 0.08),
-    0 0 0 1px hsl(0 0% 100% / 0.1),
-    0 20px 48px -16px hsl(0 0% 0% / 0.7);
-  background-color: hsl(228 12% 7%);
+html.dark:has(.app-glass) {
+  --canvas:         0 0% 4%;
+  --surface:        0 0% 7%;
+  --surface-hover:  0 0% 12%;
+  --surface-sunken: 0 0% 5.5%;
+  --border-subtle:  0 0% 15%;
+  --border-strong:  0 0% 24%;
+  --text-primary:   0 0% 96%;
+  --text-secondary: 0 0% 70%;
+  --text-tertiary:  0 0% 56%;
+  --inverse:        0 0% 96%;
+  --inverse-fg:     0 0% 8%;
+  --shadow-card: 0 0 0 1px hsl(var(--border-subtle));
+  --shadow-elevated: 0 0 0 1px hsl(var(--border-subtle)), 0 4px 12px -4px hsl(0 0% 0% / 0.6);
+  --shadow-popover: 0 0 0 1px hsl(var(--border-strong)), 0 16px 40px -12px hsl(0 0% 0% / 0.75);
 }
 
-/* A drawer or sheet that covers the page below lg (the menu, the copilot).
-   Inside the glass scope the canvas token is CLEAR — the shell paints the
-   colour — so a fixed panel saying bg-canvas showed the page straight through:
-   the menu read as nav items printed over company cards. These take the
-   shell's own colour instead. */
+.app-glass { background-color: hsl(var(--canvas)); }
+
+/* Cards in light mode used to rely on shadow alone (ring-transparent). The
+   hairline is in --shadow-card now, so a ring on top would draw it twice. */
+.app-glass .card-surface { --tw-ring-color: transparent; }
+
+/* A drawer or sheet that covers the page below lg (the menu, the copilot)
+   must be opaque, or the page shows through it. */
 @media (max-width: 1023px) {
-  .app-glass .app-sheet { background-color: hsl(225 22% 95%); }
-  .dark .app-glass .app-sheet { background-color: hsl(228 12% 7%); }
+  .app-glass .app-sheet { background-color: hsl(var(--surface-sunken)); }
 }
 
-/* Frost ONLY what floats over moving content and is small or short-lived:
-   menus, the dock, dialogs. Never on cards — there were dozens per screen. */
-.app-glass :is(.shadow-popover, .glass) {
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
-  backdrop-filter: blur(16px) saturate(160%);
+/* Dimmed backdrops: a light veil, not a black wash. */
+html:has(.app-glass) :is(.bg-black\/50, .bg-black\/40) { background-color: hsl(0 0% 0% / 0.18); }
+html.dark:has(.app-glass) :is(.bg-black\/50, .bg-black\/40) { background-color: hsl(0 0% 0% / 0.55); }
+
+/* ── Page structure ────────────────────────────────────────────────────────
+   Every page header becomes a thin toolbar: 44px, a hairline under it, the
+   title at UI size rather than as a headline. Pages hand-roll their headers
+   (h-14, h-16, page-head), so this targets the shared shape instead of forty
+   class lists. Content goes full-width with one fixed gutter, so the title,
+   the filters and the table share a left edge at every window size. */
+.app-glass {
+  --gutter: 1.25rem;
 }
-.app-glass .shadow-popover { --surface-a: 0.88; }
-.dark .app-glass .shadow-popover { --surface-a: 0.85; }
-.app-glass .bg-black\/50, .app-glass .bg-black\/40 {
-  background-color: hsl(225 25% 12% / 0.32);
+.app-glass .page-x {
+  padding-left: var(--gutter);
+  padding-right: var(--gutter);
 }
-.dark .app-glass .bg-black\/50, .dark .app-glass .bg-black\/40 {
-  background-color: hsl(0 0% 0% / 0.55);
+.app-glass main header:is(.page-x, .page-head) {
+  height: 2.75rem;
+  min-height: 2.75rem;
+  border-bottom: 1px solid hsl(var(--border-subtle));
+  padding-left: var(--gutter);
+  padding-right: var(--gutter);
+}
+.app-glass main header:is(.page-x, .page-head) h1 {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+/* Body padding starts BELOW the hairline now, so give the first block air. */
+.app-glass .page-pad { padding-top: 1.25rem; }
+@media (max-width: 639px) {
+  .app-glass { --gutter: 1rem; }
+  .app-glass main header:is(.page-x, .page-head) { height: auto; padding-top: 0.5rem; padding-bottom: 0.5rem; }
 }
 
-/* Liquid metal: the primary fill. A chrome bar — light caught on the top
-   edge, a hard horizon just under the middle where a polished cylinder
-   reflects, and a darker lip. Graphite on light, polished silver on dark.
-   background-IMAGE, so every `hover:bg-inverse/90` keeps compiling and the
-   hover is a brightness lift instead. */
-.bg-inverse {
+/* Buttons: compact (32px), and the primary is a FLAT near-black — no chrome,
+   no lift. */
+.app-glass .btn, html:has(.app-glass) [role="dialog"] .btn { height: 2.125rem; padding-left: 0.75rem; padding-right: 0.75rem; }
+.app-glass .btn-secondary, html:has(.app-glass) [role="dialog"] .btn-secondary { box-shadow: 0 1px 2px 0 hsl(0 0% 0% / 0.04); }
+.app-glass .input-field, html:has(.app-glass) [role="dialog"] .input-field { height: 2.125rem; box-shadow: none; }
+html:has(.app-glass) .bg-inverse:not(:disabled):hover { filter: none; }
+
+/* Status chips: smaller and rounder, the way a dense tool labels things. */
+.app-glass .badge { border-radius: 9999px; padding-left: 0.5rem; padding-right: 0.5rem; }
+
+/* Popovers stay opaque: frosting reads as decoration on a flat screen. */
+.app-glass .glass-pill { background-color: hsl(var(--surface-hover)); box-shadow: none; }
+
+/* Liquid metal: kept for the MARKETING site (the landing CTA and the chrome
+   headline), never inside the product. */
+html:not(:has(.app-glass)) .bg-inverse {
   background-image: linear-gradient(180deg,
     hsl(230 8% 38%) 0%, hsl(230 9% 22%) 46%, hsl(230 12% 9%) 54%, hsl(230 10% 16%) 100%);
   box-shadow:
@@ -719,7 +759,7 @@
     0 1px 2px 0 hsl(230 20% 10% / 0.25),
     0 6px 16px -6px hsl(230 25% 10% / 0.35);
 }
-.dark .bg-inverse {
+html.dark:not(:has(.app-glass)) .bg-inverse {
   background-image: linear-gradient(180deg,
     hsl(0 0% 100%) 0%, hsl(225 12% 90%) 46%, hsl(225 10% 76%) 54%, hsl(225 12% 88%) 100%);
   box-shadow:
@@ -727,11 +767,9 @@
     inset 0 -1px 0 0 hsl(225 10% 55% / 0.6),
     0 6px 18px -6px hsl(0 0% 0% / 0.6);
 }
-.bg-inverse:not(:disabled):hover { filter: brightness(1.12) saturate(1.05); }
+html:not(:has(.app-glass)) .bg-inverse:not(:disabled):hover { filter: brightness(1.12) saturate(1.05); }
 
-/* Liquid-metal TYPE: the same chrome as the fill, as a text clip. Polished
-   steel on light, bright silver on dark. Static — a moving sheen on a headline
-   is main-thread work in the window Lighthouse scores, for a flourish. */
+/* Liquid-metal TYPE: marketing only. In the app it is plain primary text. */
 .text-chrome {
   background-image: linear-gradient(180deg,
     hsl(230 10% 46%) 0%, hsl(230 12% 22%) 48%, hsl(230 14% 10%) 52%, hsl(230 10% 34%) 100%);
@@ -743,13 +781,13 @@
   background-image: linear-gradient(180deg,
     hsl(0 0% 100%) 0%, hsl(225 12% 86%) 48%, hsl(225 10% 64%) 52%, hsl(225 14% 90%) 100%);
 }
-
-/* The active nav item and segmented-control thumbs are small glass lozenges. */
-.app-glass .glass-pill {
-  background-color: hsl(var(--surface));
-  box-shadow: var(--shadow-card);
+.app-glass .text-chrome {
+  background-image: none;
+  -webkit-text-fill-color: currentColor;
+  color: hsl(var(--text-primary));
 }
 
-@media (prefers-reduced-transparency: reduce) {
-  .app-glass { --surface-a: 0.97; --tint-a: 1; }
-}
+/* Cards: 8px, not 12. rounded-xl is the card radius across ~200 call sites, so
+   this is one line instead of two hundred. */
+.app-glass .rounded-xl, html:has(.app-glass) [role="dialog"].rounded-xl { border-radius: calc(var(--radius) + 1px); }
+.app-glass .rounded-2xl { border-radius: calc(var(--radius) + 3px); }

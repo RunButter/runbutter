@@ -28,12 +28,14 @@ export default function SectionTabs() {
   }, [pathname]);
   if (!hit) return null;
   return (
-    <nav aria-label={hit.label} className="shrink-0 page-x pt-3 -mb-1">
-      <div ref={strip} className="inline-flex max-w-full overflow-x-auto no-scrollbar items-center gap-0.5 rounded-lg bg-surface-sunken p-0.5">
+    // A toolbar row with a hairline under it, like the page header: tabs are
+    // ghost buttons and the current one is a grey lozenge, not a raised pill.
+    <nav aria-label={hit.label} className="shrink-0 h-11 flex items-center page-x border-b border-subtle">
+      <div ref={strip} className="flex max-w-full overflow-x-auto no-scrollbar items-center gap-1">
         {hit.tabs.map((t) => (
           <Link key={t.href} href={t.href} aria-current={on(t.href) ? 'page' : undefined}
-            className={`h-8 px-3 inline-flex items-center rounded-md text-sm whitespace-nowrap transition-colors ${
-              on(t.href) ? 'bg-surface text-primary shadow-sm font-medium' : 'text-tertiary hover:text-secondary'}`}>
+            className={`h-8 px-2.5 inline-flex items-center rounded-md text-sm whitespace-nowrap transition-colors ${
+              on(t.href) ? 'bg-surface-hover text-primary font-medium' : 'text-secondary hover:bg-surface-hover hover:text-primary'}`}>
             {t.label}
           </Link>
         ))}
