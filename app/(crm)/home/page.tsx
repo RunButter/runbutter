@@ -147,7 +147,7 @@ export default function WorkspaceHome() {
                   <p className="text-xs text-tertiary">Revenue vs costs · last 12 months</p>
                 </div>
                 <div className="flex items-center gap-4 text-2xs font-semibold">
-                  <span className="inline-flex items-center gap-1.5 text-secondary"><span className="w-2.5 h-2.5 rounded-sm bg-success" /> Revenue</span>
+                  <span className="inline-flex items-center gap-1.5 text-secondary"><span className="w-2.5 h-2.5 rounded-sm bg-inverse" /> Revenue</span>
                   <span className="inline-flex items-center gap-1.5 text-secondary"><span className="w-2.5 h-2.5 rounded-sm bg-strong" /> Costs</span>
                 </div>
               </div>
@@ -180,8 +180,8 @@ export default function WorkspaceHome() {
             <div className="grid grid-cols-3 lg:grid-cols-5 gap-2.5">
               {pillars.map((p) => (
                 <Link key={p.label} href={p.href} className="group card-surface p-4 hover:ring-strong hover:shadow-elevated transition-all">
-                  <div className="w-9 h-9 rounded-xl bg-inverse flex items-center justify-center mb-3">
-                    <p.icon className="w-4 h-4 text-inverse-fg" />
+                  <div className="w-8 h-8 rounded-lg bg-surface-hover ring-1 ring-subtle flex items-center justify-center mb-3">
+                    <p.icon className="w-4 h-4 text-secondary" />
                   </div>
                   <div className="text-sm font-medium text-primary truncate">{p.label}</div>
                   <div className="text-xs text-tertiary truncate">{p.desc}</div>

@@ -988,34 +988,39 @@ address and country only — and companies had no phone/email/website column to 
 - **Semantic tokens only** — `bg-surface`, `text-secondary`, `border-subtle`, `bg-accent`, `bg-inverse`.
   **Never literal colors** (`bg-white`, `text-slate-800`, `shadow-slate-200/50`) — that's what breaks
   dark mode. Tokens live in `app/globals.css` (`:root` + `.dark`), mapped in `tailwind.config.js`.
-- Geist Sans/Mono, `--radius: 1rem`. **Hierarchy comes from SIZE and COLOUR, not weight.**
+- **THE APP LOOK (2026-12): flat, white, hairline, monochrome.** Modelled on the Accordee CRM demo
+  the owner pointed at (taken as a LOOK only — none of their code or assets). Everything lives in ONE
+  block at the end of `app/globals.css`, scoped to `html:has(.app-glass)` (not `.app-glass`, so Radix
+  portals — menus, dialogs — get the same tokens). It works by changing what the shared words MEAN
+  (`bg-surface`, `shadow-card`, `bg-accent`, `rounded-xl`, `.btn`, `page-x`), so a page needs no edit
+  to join it. The marketing site keeps the old tokens and the liquid-metal chrome.
+  - White canvas AND white cards; a card is a 1px hairline (`--shadow-card` is a 1px ring), never a
+    lit rim, gradient, glow or blur. `--radius` 0.5rem in the app (`rounded-xl` ≈ 9px, `-2xl` ≈ 11px).
+  - **The accent is INK** (near-black; near-white in dark) inside the app. Primary buttons, the active
+    state, the logo tile, chart series and deal amounts are black, not emerald. **Colour means
+    something or it is not there**: success/warning/danger, a stage dot, a workspace's own brand
+    (`lib/brand/theme.ts` overrides the accent on its branded surfaces). A KPI value is black unless
+    the news is bad. No sparkle icons on chrome, no gradient fills, no tinted icon tiles.
+  - Page header = a 44px toolbar (`h-11`, hairline under it) with a 14px `font-medium` title; actions
+    are `h-8`. Nav rail 13.5rem on `bg-surface-sunken`, 32px items, active = `bg-surface-hover`,
+    section labels small grey with a chevron. Tabs are 32px pills on hover/active, not underlines.
+- Geist Sans/Mono. **Hierarchy comes from SIZE and COLOUR, not weight.**
   Page and card titles are **`font-medium` (500)**; 600 everywhere read as heavy and flat, because
   when every rank is bold none of them is. `font-semibold` is for small emphasis inside a row (a
   status chip, a button); **`font-bold` is not used in the product UI at all**.
 - **Type comes from the scale in `tailwind.config.js`, never from `text-[13px]`.**
   `text-3xs` 11 · `text-2xs` 12 · `text-xs` 13 · **`text-sm` 14 = default UI text** · `text-base` 15 ·
-  `text-md` 16 (page titles). `lg`+ are Tailwind defaults and belong to marketing.
-  The app was ~1000 arbitrary `text-[Npx]` values, so the scale was unchangeable and stayed a full step
-  too small (it read as 80% zoom on any desktop). Those are now tokens — **density is one config edit**.
-  Don't reintroduce arbitrary px sizes. **The scale is in REM** and the app shell sets
-  `html:has(.app-glass) { font-size: 110% }`, so the whole app (type, spacing, icons, controls) is one
-  step larger than a document — people were zooming to 110% by hand. Px values in the scale's comments
-  are at the default root; the marketing site keeps that root.
-- **Desktop rhythm:** page header `h-14` + `px-5` with a `text-base` `<h1>`; modal/drawer headers stay
-  `h-12`. Nav rail `w-64`. Table rows `h-11`, table head `h-10`. Page gutters `p-6 2xl:p-8`.
-- **One gutter: `.page-x` / `.page-pad`** (globals.css). Padding grows so content never exceeds 72rem,
-  and the HEADER takes the same class, so title, actions, filters and cards share one left and right
-  edge at every width. Don't add `max-w-5xl mx-auto` wrappers inside a page — that re-creates the
-  title-vs-content offset this replaced. Boards, maps and the roadmap stay full-bleed.
-- **Glass + liquid metal** is scoped to `.app-glass` (both app shells): one flat canvas colour, cards
-  are near-opaque with a lit rim, `bg-inverse` is a chrome fill, `.text-chrome` the same as type.
-  **Blur only on `shadow-popover` / `.glass`** — blurring every card over a fixed gradient made the
-  whole window repaint on scroll.
-- **App screens cap at `max-w-5xl`** (now via `.page-x`, 72rem); prose (terms/privacy/careers/landing), modals and document views
-  keep a reading measure — widening a paragraph to 1024px makes it worse, not better.
-- **Elevation rule:** cards and real form fields (h-9+) are raised — `ring-1 ring-subtle` +
-  `shadow-card`/`shadow-sm`. **Compact inline controls stay flat** (filter chips, table-cell inputs,
-  h-7 selectors). Deliberate — don't "fix" it.
+  `text-md` 16. `lg`+ are Tailwind defaults and belong to marketing.
+  Those are tokens — **density is one config edit**. Don't reintroduce arbitrary px sizes.
+  **The scale is in REM** and the app shell sets `html:has(.app-glass) { font-size: 93.75% }` — the
+  dense, quick look (it was 110%, which read as a zoomed-in app). Type, spacing, icons and controls
+  move together; the marketing site keeps the default root.
+- **One gutter: `.page-x` / `.page-pad`** — in the app a fixed `--gutter` (1.25rem, 1rem on phones),
+  and the HEADER takes the same class, so title, actions, filters and cards share one edge. Content
+  is full width like a real CRM; prose (terms/privacy/careers/landing), modals and document views
+  keep a reading measure. Boards, maps and the roadmap stay full-bleed.
+- **Elevation rule:** cards and real form fields are a hairline + at most a 1–2px shadow; popovers
+  get the one real shadow. **Compact inline controls stay flat.** Deliberate — don't "fix" it.
 - **shadcn was added ADDITIVELY on the existing tokens** — `npx shadcn init` was never run, because it
   injects a second, conflicting token vocabulary. `cn()` is in `lib/utils.ts`. Primitives in
   `components/ui/`: `command` (⌘K), `card`, `StatCard`, `dropdown-menu`, `tooltip`, `input`, `textarea`,

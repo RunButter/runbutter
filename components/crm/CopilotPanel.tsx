@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { usePrivy } from '@privy-io/react-auth';
 import {
-  Sparkles, ArrowUp, Loader2, Check, X, PanelRightClose, PanelRightOpen,
+  MessageSquareText, ArrowUp, Loader2, Check, X, PanelRightClose, PanelRightOpen,
   Plus, MessageSquare, Trash2, ChevronDown, AtSign, Wrench, AlertCircle,
 } from 'lucide-react';
 import BorderBeam from '@/components/ui/BorderBeam';
@@ -245,9 +245,10 @@ export default function CopilotPanel() {
       <button
         onClick={() => toggle(true)}
         title="Open copilot" aria-label="Open copilot"
-        className="fixed bottom-5 right-5 z-30 h-11 w-11 rounded-full bg-inverse text-inverse-fg shadow-card ring-1 ring-subtle flex items-center justify-center hover:opacity-90"
+        className="fixed bottom-4 right-4 z-30 h-8 pl-2.5 pr-3 rounded-md bg-surface text-primary text-sm shadow-elevated flex items-center gap-1.5 hover:bg-surface-hover"
       >
-        <Sparkles className="w-4 h-4" />
+        <MessageSquareText className="w-3.5 h-3.5 text-tertiary" />
+        Copilot
       </button>
     );
   }
@@ -268,7 +269,7 @@ export default function CopilotPanel() {
       />
 
       <header className="h-12 shrink-0 flex items-center gap-1.5 px-3 border-b border-subtle">
-        <Sparkles className="w-3.5 h-3.5 text-accent shrink-0" />
+        <MessageSquareText className="w-3.5 h-3.5 text-tertiary shrink-0" />
         <button
           onClick={() => { setShowThreads((s) => !s); refreshThreads(); }}
           className="min-w-0 flex-1 flex items-center gap-1 text-left text-sm font-medium text-primary hover:text-secondary"

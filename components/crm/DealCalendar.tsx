@@ -184,7 +184,7 @@ export default function DealCalendar({ stages, records, privy, live, onChanged, 
           )}
           <span className="ml-auto text-2xs text-tertiary">
             {inView.length} open {inView.length === 1 ? 'deal' : 'deals'} closing this month
-            {monthSum > 0 && <> · <span className="text-success font-semibold tabular-nums">{money(monthSum)}</span></>}
+            {monthSum > 0 && <> · <span className="text-primary font-medium tabular-nums">{money(monthSum)}</span></>}
           </span>
         </div>
 

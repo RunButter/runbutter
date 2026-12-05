@@ -2,7 +2,7 @@ import type { FinanceSeriesPoint } from '@/lib/crm/data';
 
 // Lightweight grouped-bar chart (revenue vs costs) rendered as inline SVG — no
 // charting dependency, scales to its container, matches the clean shell styling.
-const REVENUE = 'hsl(var(--success))';
+const REVENUE = 'hsl(var(--text-primary))';
 const COSTS = 'hsl(var(--border-strong))';
 
 const kfmt = (n: number) => (n >= 1000 ? `$${Math.round(n / 1000)}k` : `$${Math.round(n)}`);

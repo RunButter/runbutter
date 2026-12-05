@@ -88,7 +88,7 @@ export default function FinanceOverview() {
                   <p className="text-xs text-tertiary">Last {months} {months === 1 ? 'month' : 'months'} · money in vs money out</p>
                 </div>
                 <div className="flex items-center gap-4 text-2xs font-semibold">
-                  <span className="inline-flex items-center gap-1.5 text-secondary"><span className="w-2.5 h-2.5 rounded-sm bg-success" /> Revenue</span>
+                  <span className="inline-flex items-center gap-1.5 text-secondary"><span className="w-2.5 h-2.5 rounded-sm bg-inverse" /> Revenue</span>
                   <span className="inline-flex items-center gap-1.5 text-secondary"><span className="w-2.5 h-2.5 rounded-sm bg-strong" /> Costs</span>
                 </div>
               </div>

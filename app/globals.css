@@ -649,6 +649,11 @@ html:has(.app-glass) {
      110% root was a fix for an 80%-zoom feel at the previous scale; this is
      the deliberate dense desktop look instead. */
   font-size: 93.75%;
+  /* Monochrome. The accent is INK, not emerald: a primary button, the active
+     state, the logo tile and the revenue bars are all black on white. Colour is
+     left for meaning only (success, warning, danger) and for a workspace's own
+     brand, which overrides these four on its branded surfaces. */
+  --accent: 0 0% 9%; --accent-fg: 0 0% 100%; --accent-soft: 0 0% 95.5%; --accent-text: 0 0% 9%;
 
   --canvas:         0 0% 100%;
   --surface:        0 0% 100%;
@@ -670,6 +675,7 @@ html:has(.app-glass) {
   --shadow-popover: 0 0 0 1px hsl(var(--border-subtle)), 0 12px 32px -12px hsl(0 0% 0% / 0.18), 0 2px 6px -2px hsl(0 0% 0% / 0.06);
 }
 html.dark:has(.app-glass) {
+  --accent: 0 0% 96%; --accent-fg: 0 0% 9%; --accent-soft: 0 0% 14%; --accent-text: 0 0% 96%;
   --canvas:         0 0% 4%;
   --surface:        0 0% 7%;
   --surface-hover:  0 0% 12%;

@@ -55,7 +55,7 @@ function CardBody({ rec, dragging = false, onDelete, busy }: {
       </div>
       {(rec.amount || rec.close_date) ? (
         <div className="mt-2 flex items-center gap-2 text-2xs">
-          {rec.amount ? <span className="font-semibold text-success tabular-nums">${Number(rec.amount).toLocaleString()}</span> : null}
+          {rec.amount ? <span className="font-medium text-primary tabular-nums">${Number(rec.amount).toLocaleString()}</span> : null}
           {rec.close_date && <span className="ml-auto text-tertiary tabular-nums" title="Expected close">{fmtDay(rec.close_date)}</span>}
         </div>
       ) : null}
