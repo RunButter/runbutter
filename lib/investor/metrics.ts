@@ -41,6 +41,8 @@ export interface InvestorMetrics {
   pipelineValue: number | null;
   pipelineCount: number | null;
   headcount: number | null;
+  /** ISO code every money figure above is in. */
+  currency?: string;
   /** Which figures could NOT be computed, so the screen can say so. */
   missing: string[];
 }
@@ -73,6 +75,8 @@ export interface GatherInput {
   pipelineValue: number | null;
   pipelineCount: number | null;
   headcount: number | null;
+  /** What the figures are in; the draft names it. */
+  currency?: string;
   /** False when the screen is showing sample data — then nothing is reported. */
   live: boolean;
 }
@@ -127,14 +131,21 @@ export function gatherMetrics(input: GatherInput): InvestorMetrics {
     pipelineValue: input.pipelineValue,
     pipelineCount: input.pipelineCount,
     headcount: input.headcount,
+    currency: input.currency,
     missing,
   };
 }
 
-const money = (n: number) => `$${Math.round(n).toLocaleString()}`;
+// en-US on purpose: this text goes into an English draft, whatever the server's locale.
+const figure = (n: number, currency?: string) => {
+  try {
+    return new Intl.NumberFormat('en-US', { style: 'currency', currency: currency || 'USD', maximumFractionDigits: 0 }).format(n);
+  } catch { return Math.round(n).toLocaleString('en-US'); }
+};
 
 /** The figures, as lines a model is given. Only what is actually known. */
 export function metricsPrompt(m: InvestorMetrics): string {
+  const money = (n: number) => figure(n, m.currency);
   const lines: string[] = [];
   if (m.period) lines.push(`Period: ${m.period}`);
   if (m.revenue !== null) lines.push(`Revenue: ${money(m.revenue)}`);

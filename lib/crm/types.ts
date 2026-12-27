@@ -84,6 +84,7 @@ export interface PipelineRecord {
   stage_id: string;
   title: string;
   amount?: number | null;
+  currency?: string | null;
   status: 'active' | 'won' | 'lost';
   position: number;
   /** Expected close, `YYYY-MM-DD` (0130). Null = not set. */

@@ -6,6 +6,7 @@ import { Loader2, ShieldCheck, Trash2, Clock, UserPlus, X } from 'lucide-react';
 import { getWorkspace, getMembers, setMemberRole, removeMember, inviteMember, type WorkspaceContext } from '@/lib/crm/data';
 import { useDialog } from '@/components/ui/Dialog';
 import AppLoading from '@/components/ui/AppLoading';
+import { NavIcon } from '@/components/dashboard/PageHeader';
 
 const ROLES = ['owner', 'admin', 'member', 'recruiter', 'viewer'];
 const ROLE_TONE: Record<string, string> = {
@@ -64,7 +65,7 @@ export default function MembersPage() {
   return (
     <>
       <header className="h-16 shrink-0 flex items-center gap-3 page-x">
-        <h1 className="text-md font-medium text-primary">Members &amp; roles</h1>
+        <h1 className="text-md font-medium text-primary inline-flex items-center gap-2"><NavIcon />Members &amp; roles</h1>
         <span className="text-2xs font-semibold text-tertiary bg-surface-hover rounded-md px-1.5 py-0.5 tabular-nums">{members.length}</span>
         {ws && <span className={`text-3xs font-medium uppercase tracking-widest px-1.5 py-0.5 rounded ring-1 ${ROLE_TONE[ws.role] || ROLE_TONE.member}`}>you: {ws.role}</span>}
         {canManage && (

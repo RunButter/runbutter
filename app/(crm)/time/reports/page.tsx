@@ -10,6 +10,7 @@ import { getWorkspace } from '@/lib/crm/data';
 import { cn } from '@/lib/utils';
 import { addDays, fmtMinutes, hours, localDay, weekStart } from '@/lib/time/units';
 import { invoiceEntries, loadTime, type TimeData, type TimeEntry } from '@/lib/time/client';
+import { NavIcon } from '@/components/dashboard/PageHeader';
 
 /**
  * HR → Time & leave → Reports (0136). Hours by person, project or client for a
@@ -126,7 +127,7 @@ export default function TimeReportsPage() {
   return (
     <div className="flex-1 flex flex-col min-h-0">
       <header className="h-14 shrink-0 flex items-center gap-2 page-x">
-        <h1 className="text-base font-medium text-primary mr-auto">Time reports</h1>
+        <h1 className="text-base font-medium text-primary mr-auto inline-flex items-center gap-2"><NavIcon />Time reports</h1>
         <button onClick={exportCsv} disabled={!entries.length} className="h-8 px-3 inline-flex items-center gap-1.5 rounded-lg text-sm ring-1 ring-subtle text-secondary hover:bg-surface-hover disabled:opacity-40"><Download className="w-4 h-4" />CSV</button>
       </header>
       <div className="flex-1 min-h-0 overflow-y-auto page-pad space-y-5">

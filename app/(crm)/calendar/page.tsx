@@ -12,6 +12,7 @@ import { getWorkspace, loadBoard } from '@/lib/crm/data';
 import { dayOf } from '@/lib/crm/views';
 import type { PipelineRecord, PipelineStage } from '@/lib/crm/types';
 import { rpc } from '@/lib/rpc';
+import { money as fmt } from '@/lib/money';
 
 /**
  * One calendar over the whole company.
@@ -43,7 +44,7 @@ import { rpc } from '@/lib/rpc';
 interface Ev {
   kind: string; id: string; title: string; at: string;
   ends_at?: string; all_day?: boolean; href?: string;
-  amount?: number; status?: string; platform?: string; project?: string; join_url?: string;
+  amount?: number; currency?: string; status?: string; platform?: string; project?: string; join_url?: string;
 }
 
 const KINDS: Record<string, { label: string; dot: string; chip: string }> = {
@@ -62,7 +63,7 @@ const KINDS: Record<string, { label: string; dot: string; chip: string }> = {
 const ORDER = ['holiday', 'leave', 'invoice', 'bill', 'deal', 'meeting', 'interview', 'issue', 'post', 'newsletter', 'campaign'];
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const money = (n: number) => `$${Math.round(n).toLocaleString()}`;
+const money = (n: number, cur?: string) => fmt(n, cur, { whole: true });
 
 /**
  * The local calendar day an event falls on.
@@ -353,7 +354,7 @@ function Item({ e }: { e: Ev }) {
       {e.platform && <span className="text-2xs text-tertiary capitalize shrink-0">{e.platform}</span>}
       {e.amount != null && (
         <span className={`text-2xs font-semibold tabular-nums shrink-0 ${e.kind === 'bill' ? 'text-danger' : 'text-success'}`}>
-          {e.kind === 'bill' ? '−' : ''}{money(e.amount)}
+          {e.kind === 'bill' ? '−' : ''}{money(e.amount, e.currency)}
         </span>
       )}
       {e.join_url && (

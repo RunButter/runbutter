@@ -101,11 +101,12 @@ feed. No key, no meter, no vendor. Authenticate the refresh with `CRON_SECRET`
 (the same one the finance reminders and the Excel sweep use — **not** the
 service-role `x-cron-secret`).
 
-Run it once with the 90-day feed so historical invoices are convertible, then
-daily:
+On a long-lived server the built-in scheduler does this by itself: three years
+of history once, then the daily feed every six hours. On Vercel, or with
+`RUNBUTTER_INTERNAL_CRON=off`, call it yourself:
 
 ```
-GET /api/fx/refresh?days=90   # backfill, run this first
+GET /api/fx/refresh?days=all  # backfill three years, run this first
 GET /api/fx/refresh           # daily
 ```
 

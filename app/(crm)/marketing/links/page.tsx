@@ -7,6 +7,7 @@ import { getWorkspace, type WorkspaceContext } from '@/lib/crm/data';
 import { rpc } from '@/lib/rpc';
 import { useDialog } from '@/components/ui/Dialog';
 import AppLoading from '@/components/ui/AppLoading';
+import { NavIcon } from '@/components/dashboard/PageHeader';
 
 interface ShortLink { id: string; code: string; target_url: string; title: string | null; clicks: number; created_at: string }
 
@@ -45,7 +46,7 @@ export default function LinksPage() {
   return (
     <>
       <header className="h-16 shrink-0 flex items-center gap-3 page-x">
-        <h1 className="text-md font-medium text-primary">Short links</h1>
+        <h1 className="text-md font-medium text-primary inline-flex items-center gap-2"><NavIcon />Short links</h1>
         <span className="text-2xs font-semibold text-tertiary bg-surface-hover rounded-md px-1.5 py-0.5 tabular-nums">{rows.length}</span>
         {privy && ws && (
           <button onClick={() => setAdding(true)} className="ml-auto h-8 px-3 inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-inverse-fg bg-inverse hover:bg-inverse/90 shadow-sm">

@@ -12,6 +12,7 @@ import SearchSelect, { type SearchOption } from '@/components/crm/SearchSelect';
 import type { PipelineStage, PipelineRecord, PipelineKind, ObjectType } from '@/lib/crm/types';
 import DataBadge from '@/components/ui/DataBadge';
 import AppLoading from '@/components/ui/AppLoading';
+import { NavIcon } from '@/components/dashboard/PageHeader';
 
 /**
  * The board that used to be read-only.
@@ -62,7 +63,7 @@ export default function BoardPage() {
   return (
     <>
       <header className="h-16 shrink-0 flex items-center gap-3 px-6 2xl:px-8 page-head">
-        <h1 className="text-md font-medium text-primary">{pipeline.name}</h1>
+        <h1 className="text-md font-medium text-primary inline-flex items-center gap-2"><NavIcon />{pipeline.name}</h1>
         <span className="text-2xs font-semibold text-tertiary bg-surface-hover rounded-md px-1.5 py-0.5 tabular-nums">{board.records.length}</span>
         <DataBadge live={live} />
         <div className="ml-auto flex items-center gap-2">

@@ -10,6 +10,7 @@ import type { PipelineRecord, PipelineStage } from '@/lib/crm/types';
 import { dayOf, monthGrid, todayKey } from '@/lib/crm/views';
 import { setDealCloseDate } from '@/lib/crm/data';
 import { useDialog } from '@/components/ui/Dialog';
+import { money as fmt, sumByCurrency } from '@/lib/money';
 
 /**
  * The pipeline as a month: every open deal on its expected close date (0130).
@@ -31,7 +32,8 @@ const TRAY = '__no_date__';
 const MAX_PER_DAY = 3;
 
 const title = (r: PipelineRecord) => r.title || r.company?.name || r.person?.name || 'Untitled';
-const money = (n?: number | null) => (n ? `$${Number(n).toLocaleString()}` : '');
+const paid = (rs: PipelineRecord[]) => rs.filter((r) => r.amount).map((r) => ({ amount: Number(r.amount), currency: r.currency }));
+const money = (n?: number | null, cur?: string | null) => (n ? fmt(n, cur) : '');
 
 function Chip({ r, stage, dragging = false }: { r: PipelineRecord; stage?: PipelineStage; dragging?: boolean }) {
   const tone = r.status === 'won' ? 'bg-success/10 text-success' : r.status === 'lost' ? 'bg-surface-hover text-tertiary line-through' : 'bg-accent/10 text-accent';
@@ -41,7 +43,7 @@ function Chip({ r, stage, dragging = false }: { r: PipelineRecord; stage?: Pipel
       <span className="truncate">{title(r)}</span>
       {/* On a phone a day is ~50px: the name is what identifies the deal, so the
           amount gives way (the month total above still has the money). */}
-      {r.amount ? <span className="ml-auto shrink-0 tabular-nums opacity-80 max-sm:hidden">{money(r.amount)}</span> : null}
+      {r.amount ? <span className="ml-auto shrink-0 tabular-nums opacity-80 max-sm:hidden">{money(r.amount, r.currency)}</span> : null}
     </div>
   );
 }
@@ -72,7 +74,7 @@ function Day({ day, inMonth, rows, stages, canMove, expanded, onExpand }: {
         <span className={`text-2xs tabular-nums ${isToday ? 'w-4 h-4 rounded-full bg-accent text-accent-fg inline-flex items-center justify-center font-semibold' : inMonth ? 'text-secondary' : 'text-tertiary'}`}>
           {Number(day.slice(8, 10))}
         </span>
-        {rows.length > 1 && sum > 0 && <span className="text-3xs text-tertiary tabular-nums">{money(sum)}</span>}
+        {rows.length > 1 && sum > 0 && <span className="text-3xs text-tertiary tabular-nums">{sumByCurrency(paid(rows))}</span>}
       </div>
       {shown.map((r) => <Draggable key={r.id} r={r} stage={stages.get(r.stage_id)} canMove={canMove} />)}
       {rows.length > MAX_PER_DAY && (
@@ -184,7 +186,7 @@ export default function DealCalendar({ stages, records, privy, live, onChanged, 
           )}
           <span className="ml-auto text-2xs text-tertiary">
             {inView.length} open {inView.length === 1 ? 'deal' : 'deals'} closing this month
-            {monthSum > 0 && <> · <span className="text-primary font-medium tabular-nums">{money(monthSum)}</span></>}
+            {monthSum > 0 && <> · <span className="text-primary font-medium tabular-nums">{sumByCurrency(paid(inView))}</span></>}
           </span>
         </div>
 

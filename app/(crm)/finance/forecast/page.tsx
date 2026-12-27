@@ -8,6 +8,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import { getWorkspace } from '@/lib/crm/data';
 import { rpc } from '@/lib/rpc';
 import { forecast, monthLabel, DEFAULT_SCENARIO, type Basis, type Scenario } from '@/lib/finance/forecast';
+import { money as fmt } from '@/lib/money';
 
 /**
  * "What happens to our cash if…" — the spreadsheet every founder keeps, wired
@@ -26,13 +27,8 @@ import { forecast, monthLabel, DEFAULT_SCENARIO, type Basis, type Scenario } fro
  * of it they disbelieve.
  */
 
-const money = (n: number) => {
-  const a = Math.abs(n);
-  const s = a >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M`
-    : a >= 1000 ? `${Math.round(n / 1000)}k` : String(Math.round(n));
-  return `$${s}`;
-};
-const full = (n: number) => `$${Math.round(n).toLocaleString()}`;
+const money = (n: number) => fmt(n, undefined, { compact: true });
+const full = (n: number) => fmt(n, undefined, { whole: true });
 
 export default function ForecastPage() {
   const { ready, authenticated, user } = usePrivy();
@@ -238,7 +234,7 @@ function Headline({ f, changed, horizon }: { f: ReturnType<typeof forecast>; cha
  * most important thing on this chart is where the line passes below it.
  */
 function Chart({ months }: { months: ReturnType<typeof forecast>['months'] }) {
-  const W = 760, H = 240, padX = 44, padTop = 16, padBottom = 30;
+  const W = 760, H = 240, padX = 60, padTop = 16, padBottom = 30;
   const plotW = W - padX * 2, plotH = H - padTop - padBottom;
   const vals = months.map((m) => m.close);
   const max = Math.max(0, ...vals), min = Math.min(0, ...vals);

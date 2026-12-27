@@ -21,6 +21,7 @@ import Thinking, { ThinkingLine } from '@/components/ui/Thinking';
 import FileGrid from '@/components/crm/FileGrid';
 import FilePreview from '@/components/crm/FilePreview';
 import DataRoomModal from '@/components/crm/DataRoomModal';
+import { NavIcon } from '@/components/dashboard/PageHeader';
 
 /**
  * Company files — storage that becomes DATA.
@@ -167,7 +168,7 @@ export default function FilesPage() {
   return (
     <>
       <header className="h-16 shrink-0 flex items-center gap-3 page-x">
-        <h1 className="text-md font-medium text-primary">Files</h1>
+        <h1 className="text-md font-medium text-primary inline-flex items-center gap-2"><NavIcon />Files</h1>
         <span className="text-2xs font-semibold text-tertiary bg-surface-hover rounded-md px-1.5 py-0.5 tabular-nums">{rows.length}</span>
         <div className="ml-auto flex items-center gap-0.5 p-0.5 rounded-md bg-surface-sunken">
           {([['grid', LayoutGrid, 'Grid'], ['list', ListIcon, 'List']] as const).map(([k, Icon, label]) => (

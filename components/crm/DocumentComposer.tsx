@@ -7,6 +7,7 @@ import {
 } from '@/lib/crm/data';
 import SearchSelect from './SearchSelect';
 import { useDialog } from '@/components/ui/Dialog';
+import { baseCurrency, CURRENCIES } from '@/lib/money';
 
 /**
  * Create or edit an invoice / offer in ONE popup.
@@ -86,7 +87,7 @@ export default function DocumentComposer({
   const noun = isOffer ? 'offer' : 'invoice';
 
   const [loading, setLoading] = useState(!!id);
-  const [currency, setCurrency] = useState('USD');
+  const [currency, setCurrency] = useState(baseCurrency());
   const [number, setNumber] = useState(id ? '' : nextNumber(existingNumbers, isOffer ? 'OFF' : 'INV'));
   const [client, setClient] = useState('');
   const [status, setStatus] = useState('draft');
@@ -114,7 +115,7 @@ export default function DocumentComposer({
     if (!id) return;
     (async () => {
       const [d, rec] = await Promise.all([loadInvoiceDocument(privyUserId, id), getRecord(privyUserId, 'invoices', id)]);
-      setCurrency(d.currency || 'USD');
+      setCurrency(d.currency || baseCurrency());
       setNumber(rec?.number || d.number || '');
       setClient(rec?.organization_id || '');
       setStatus(rec?.status || d.status || 'draft');
@@ -186,7 +187,7 @@ export default function DocumentComposer({
     if (!canSave) return;
     setSaving(true); setError('');
     const header = {
-      number: number.trim(), organization_id: client, status,
+      number: number.trim(), organization_id: client, status, currency,
       issued_at: issued, due_at: due, notes: showNotes ? notes : '',
       amount: Math.round(totals.total * 100) / 100,
     };
@@ -277,8 +278,12 @@ export default function DocumentComposer({
             <div>
               <div className="flex items-center mb-1.5">
                 <span className="text-xs font-medium text-secondary">Items</span>
+                <select value={currency} onChange={(e) => { touch(); setCurrency(e.target.value); }} aria-label="Currency"
+                  className="ml-auto h-6 px-1.5 rounded text-xs text-secondary bg-surface-sunken outline-none focus:ring-2 focus:ring-accent/30">
+                  {[...new Set([currency, ...CURRENCIES])].map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
                 <button type="button" onClick={() => { touch(); setShowDiscount((v) => !v); }}
-                  className={`ml-auto h-6 px-2 inline-flex items-center gap-1 rounded text-xs transition-colors ${showDiscount ? 'text-primary bg-surface-sunken' : 'text-tertiary hover:text-secondary'}`}>
+                  className={`ml-1 h-6 px-2 inline-flex items-center gap-1 rounded text-xs transition-colors ${showDiscount ? 'text-primary bg-surface-sunken' : 'text-tertiary hover:text-secondary'}`}>
                   <Percent className="w-3 h-3" /> Discounts
                 </button>
               </div>

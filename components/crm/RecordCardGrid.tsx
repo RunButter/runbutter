@@ -28,7 +28,11 @@ export default function RecordCardGrid({ object, rows, dateKey, privy, onOpen, o
   onChanged: () => void;
 }) {
   const now = useMemo(() => new Date(), []);
-  const [tab, setTab] = useState<CardsTab>('open');
+  const [tab, setTab] = useState<CardsTab>(() => {
+    // Everything finished: open on what there is, not on "Nothing here".
+    const c = cardCounts(object, rows, dateKey, now);
+    return statusField(object) && rows.length > 0 && c.open === 0 ? 'done' : 'open';
+  });
   const [busy, setBusy] = useState<string | null>(null);
   const [doneNow, setDoneNow] = useState<Set<string>>(new Set());
 

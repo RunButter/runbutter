@@ -10,6 +10,7 @@ import DataBadge from '@/components/ui/DataBadge';
 import AppLoading from '@/components/ui/AppLoading';
 import AIUsagePanel from '@/components/crm/AIUsagePanel';
 import { getWorkspace } from '@/lib/crm/data';
+import { NavIcon } from '@/components/dashboard/PageHeader';
 
 export default function AiKeysPage() {
   const { confirm: confirmDialog } = useDialog();
@@ -72,7 +73,7 @@ export default function AiKeysPage() {
   return (
     <>
       <header className="h-16 shrink-0 flex items-center gap-3 page-x">
-        <h1 className="text-md font-medium text-primary">AI</h1>
+        <h1 className="text-md font-medium text-primary inline-flex items-center gap-2"><NavIcon />AI</h1>
         <DataBadge live={live} />
       </header>
 

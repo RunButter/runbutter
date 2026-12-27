@@ -7,6 +7,7 @@ import { getWorkspace, type WorkspaceContext } from '@/lib/crm/data';
 import { getForms, getForm, saveForm, deleteForm, getFormSubmissions, type FormRow, type FormDetail, type FormField, type FieldType, type FieldMap, type FormSubmission } from '@/lib/forms/client';
 import { useDialog } from '@/components/ui/Dialog';
 import AppLoading from '@/components/ui/AppLoading';
+import { NavIcon } from '@/components/dashboard/PageHeader';
 
 const TYPES: { v: FieldType; label: string }[] = [
   { v: 'text', label: 'Text' }, { v: 'email', label: 'Email' }, { v: 'tel', label: 'Phone' },
@@ -75,7 +76,7 @@ export default function FormsPage() {
   return (
     <>
       <header className="h-16 shrink-0 flex items-center gap-3 page-x">
-        <h1 className="text-md font-medium text-primary">Forms</h1>
+        <h1 className="text-md font-medium text-primary inline-flex items-center gap-2"><NavIcon />Forms</h1>
         <span className="text-2xs font-semibold text-tertiary bg-surface-hover rounded-md px-1.5 py-0.5 tabular-nums">{rows.length}</span>
         <span className="text-xs text-tertiary hidden lg:inline truncate">Every submission becomes a person in your CRM.</span>
         {canManage && (

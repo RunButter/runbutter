@@ -11,6 +11,7 @@ import {
   loadInbox, loadThread, setConversation, sendReply, draftReply,
   type InboxRow, type InboxCounts, type InboxView, type Thread, type ThreadMessage,
 } from '@/lib/support/client';
+import { NavIcon } from '@/components/dashboard/PageHeader';
 
 /**
  * The support inbox (0131) — conversations from the chat widget on your site.
@@ -94,7 +95,7 @@ function Inbox() {
     // above this, and h-full would push the composer below the fold.
     <div className="flex-1 flex flex-col min-h-0">
       <header className="h-16 shrink-0 flex items-center gap-3 page-x">
-        <h1 className="text-md font-medium text-primary">Inbox</h1>
+        <h1 className="text-md font-medium text-primary inline-flex items-center gap-2"><NavIcon />Inbox</h1>
         {!!counts?.unread && <span className="text-2xs font-semibold text-accent-fg bg-accent rounded-full px-1.5 py-0.5 tabular-nums">{counts.unread} new</span>}
         <span className="text-xs text-tertiary hidden lg:inline truncate">Messages from the chat on your website</span>
       </header>

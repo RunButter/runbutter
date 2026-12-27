@@ -10,6 +10,7 @@ import { getWorkspace } from '@/lib/crm/data';
 import { cn } from '@/lib/utils';
 import { leaveDays, localDay } from '@/lib/time/units';
 import { leaveAction, loadTimeOff, type LeaveRequest, type TimeOff } from '@/lib/time/client';
+import { NavIcon } from '@/components/dashboard/PageHeader';
 
 /**
  * HR → Time & leave → Time off (0136). What everyone sees: their balance per
@@ -102,7 +103,7 @@ export default function TimeOffPage() {
   return (
     <div className="flex-1 flex flex-col min-h-0">
       <header className="h-14 shrink-0 flex items-center gap-2 page-x">
-        <h1 className="text-base font-medium text-primary mr-auto">Time off</h1>
+        <h1 className="text-base font-medium text-primary mr-auto inline-flex items-center gap-2"><NavIcon />Time off</h1>
         <select aria-label="Year" className="h-8 px-2 text-sm rounded-lg bg-surface ring-1 ring-subtle" value={year} onChange={(e) => setYear(+e.target.value)}>
           {[year - 1, year, year + 1].map((y) => <option key={y} value={y}>{y}</option>)}
         </select>

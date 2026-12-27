@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { RefreshCw, Check, ArrowUpRight, Loader2, Terminal, WifiOff } from 'lucide-react';
 import AppLoading from '@/components/ui/AppLoading';
+import { NavIcon } from '@/components/dashboard/PageHeader';
 
 /**
  * Settings → Updates.
@@ -57,7 +58,7 @@ export default function UpdatesPage() {
   return (
     <>
       <header className="h-16 shrink-0 flex items-center gap-3 page-x">
-        <h1 className="text-md font-medium text-primary">Updates</h1>
+        <h1 className="text-md font-medium text-primary inline-flex items-center gap-2"><NavIcon />Updates</h1>
         <button
           onClick={load}
           disabled={loading}

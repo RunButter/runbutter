@@ -1,6 +1,7 @@
 // Object registry — the single source of truth the generic RecordTable/views read
 // to render any object without bespoke code.
 import type { ObjectDef } from './types';
+import { CURRENCIES } from '@/lib/money';
 
 export const OBJECTS: Record<string, ObjectDef> = {
   people: {
@@ -81,6 +82,7 @@ export const OBJECTS: Record<string, ObjectDef> = {
       { key: 'kind', label: 'Document', input: 'select', options: ['invoice', 'offer'] },
       { key: 'direction', label: 'Type', input: 'select', options: ['income', 'cost'] },
       { key: 'amount', label: 'Amount', input: 'number', required: true },
+      { key: 'currency', label: 'Currency', input: 'select', options: CURRENCIES },
       { key: 'category', label: 'Category', input: 'datalist' },
       { key: 'status', label: 'Status', input: 'select', options: ['draft', 'sent', 'paid', 'overdue'] },
       { key: 'issued_at', label: 'Issued', input: 'date' },
@@ -122,6 +124,7 @@ export const OBJECTS: Record<string, ObjectDef> = {
       { key: 'txn_date', label: 'Date', input: 'date', required: true },
       { key: 'description', label: 'Description', input: 'text', required: true },
       { key: 'amount', label: 'Amount (– for money out)', input: 'number', required: true },
+      { key: 'currency', label: 'Currency', input: 'select', options: CURRENCIES },
       { key: 'category', label: 'Category', input: 'datalist' },
       { key: 'method', label: 'Method', input: 'select', options: ['transfer', 'card', 'cash', 'direct_debit', 'fee', 'other'] },
       { key: 'status', label: 'Status', input: 'select', options: ['posted', 'pending', 'excluded'] },
@@ -142,6 +145,7 @@ export const OBJECTS: Record<string, ObjectDef> = {
       { key: 'vendor', label: 'Vendor', input: 'text', required: true },
       { key: 'category', label: 'Category', input: 'select', options: ['payroll', 'software', 'office', 'travel', 'other'] },
       { key: 'amount', label: 'Amount', input: 'number', required: true },
+      { key: 'currency', label: 'Currency', input: 'select', options: CURRENCIES },
       { key: 'status', label: 'Status', input: 'select', options: ['pending', 'approved', 'paid'] },
       { key: 'spent_at', label: 'Date', input: 'date' },
       { key: 'notes', label: 'Notes', input: 'textarea' },

@@ -19,6 +19,7 @@ import AutomationEditor, { TestList, friendly, type EditorDeps } from '@/compone
 import { useDialog } from '@/components/ui/Dialog';
 import DataBadge from '@/components/ui/DataBadge';
 import AppLoading from '@/components/ui/AppLoading';
+import { NavIcon } from '@/components/dashboard/PageHeader';
 
 /**
  * Automations — "when this happens, do that", written so anyone can read one.
@@ -145,7 +146,7 @@ export default function AutomationsPage() {
   return (
     <>
       <header className="h-14 shrink-0 flex items-center gap-2.5 page-x">
-        <h1 className="text-base font-medium text-primary">Automations</h1>
+        <h1 className="text-base font-medium text-primary inline-flex items-center gap-2"><NavIcon />Automations</h1>
         {rows.length > 0 && <span className="text-2xs font-semibold text-tertiary bg-surface-hover rounded-md px-1.5 py-0.5 tabular-nums">{rows.length}</span>}
         <DataBadge live={live} />
         <div className="ml-auto flex items-center gap-1.5">

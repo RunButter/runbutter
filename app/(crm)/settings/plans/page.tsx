@@ -115,7 +115,7 @@ function Plans() {
                       </div>
                     )}
                     {isCurrent && (
-                      <div className="absolute -top-2.5 right-5 text-3xs font-medium uppercase tracking-widest text-success bg-success/10 rounded-full px-2 py-0.5">Current</div>
+                      <div className="absolute -top-2.5 right-5 text-3xs font-medium uppercase tracking-widest text-success bg-surface ring-1 ring-success/40 rounded-full px-2 py-0.5">Current</div>
                     )}
 
                     <h3 className="text-base font-medium text-primary">{p.name}</h3>

@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Timer, ArrowRight } from 'lucide-react';
 import { runway, fmtRunway, type Runway } from '@/lib/finance/runway';
-import { loadFinanceAnalytics, loadBankAccounts } from '@/lib/crm/data';
+import { loadFinanceAnalytics, loadBankAccounts, totalCash } from '@/lib/crm/data';
+import { money } from '@/lib/money';
 
 /**
  * How long the money lasts.
@@ -40,7 +41,7 @@ export default function RunwayCard({ privy }: { privy: string | null }) {
         // rest of the app already draws this line with the amber "Sample" badge.
         if (!fin?.live) return;
         if (!accounts?.live) return;
-        const cash = (accounts.accounts || []).reduce((sum: number, a: any) => sum + (Number(a.balance) || 0), 0);
+        const cash = totalCash(accounts.accounts || []).cash;
         setR(runway(fin.series || [], cash));
       })
       .catch(() => {});
@@ -94,6 +95,5 @@ export default function RunwayCard({ privy }: { privy: string | null }) {
 
 /** Whole units. Runway is a planning number; the pennies are noise. */
 function fmtMoney(n: number): string {
-  const v = Math.round(Math.abs(n));
-  return `${n < 0 ? '-' : ''}${v.toLocaleString()}`;
+  return money(n, undefined, { whole: true });
 }

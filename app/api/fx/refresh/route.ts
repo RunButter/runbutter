@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase';
-import { parseEcb, ECB_DAILY, ECB_HIST90 } from '@/lib/finance/ecb';
+import { refreshFx } from '@/lib/finance/fx-refresh';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,7 +19,8 @@ export const dynamic = 'force-dynamic';
  * The daily feed is one day. The 90-day feed is what makes historical invoices
  * convertible at all — and since conversion uses the rate on the transaction's
  * OWN date, a fresh install with only today's rates cannot value anything older
- * than today. Run it once with ?days=90, then daily.
+ * than today. `?days=all` goes back three years. The built-in scheduler does
+ * all of this itself; the route is for hosts without a long-lived process.
  *
  * ── AUTH ────────────────────────────────────────────────────────────────────
  * `CRON_SECRET`, the same one the finance reminders and the Excel sweep use
@@ -40,47 +41,15 @@ export async function GET(req: Request) {
   const given = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '') || url.searchParams.get('key') || '';
   if (given !== secret) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const wantHistory = url.searchParams.get('days') === '90';
-  const feed = wantHistory ? ECB_HIST90 : ECB_DAILY;
-
-  let xml: string;
+  const days = url.searchParams.get('days');
+  const feed = days === 'all' ? 'all' : days === '90' ? '90' : 'daily';
   try {
-    const res = await fetch(feed, {
-      // The ECB serves this to anyone, but an absent User-Agent is the single
-      // most common cause of a silent block on a government host — the exact
-      // failure OFAC's feed already taught us.
-      headers: { 'User-Agent': 'RunButter/1.0 (+https://runbutter.app)' },
-      cache: 'no-store',
-    });
-    if (!res.ok) return NextResponse.json({ error: `ECB returned ${res.status}` }, { status: 502 });
-    xml = await res.text();
+    const r = await refreshFx(createAdminClient(), feed);
+    return NextResponse.json({
+      ok: r.failed.length === 0, feed, days: r.days, rates_stored: r.stored, latest: r.latest,
+      ...(r.failed.length ? { failed: r.failed } : {}),
+    }, { status: r.failed.length ? 502 : 200 });
   } catch (e: any) {
-    return NextResponse.json({ error: `Could not reach the ECB: ${e?.message || 'network error'}` }, { status: 502 });
+    return NextResponse.json({ error: e?.message || 'Could not refresh rates.' }, { status: 502 });
   }
-
-  const days = parseEcb(xml);
-  if (!days.length) {
-    // A parse that returns nothing is reported as a failure, never as "0 rates
-    // updated" — the second reads like a quiet success and would leave every
-    // conversion silently unavailable.
-    return NextResponse.json({ error: 'The ECB feed parsed to no rates. The format may have changed.' }, { status: 502 });
-  }
-
-  const admin = createAdminClient();
-  let stored = 0;
-  const failed: string[] = [];
-  for (const d of days) {
-    const { data, error } = await admin.rpc('save_fx_rates', { p_day: d.day, p_rates: d.rates });
-    if (error) failed.push(`${d.day}: ${error.message}`);
-    else stored += Number(data ?? 0);
-  }
-
-  return NextResponse.json({
-    ok: failed.length === 0,
-    feed: wantHistory ? '90-day' : 'daily',
-    days: days.length,
-    rates_stored: stored,
-    latest: days[0]?.day,
-    ...(failed.length ? { failed } : {}),
-  }, { status: failed.length ? 502 : 200 });
 }

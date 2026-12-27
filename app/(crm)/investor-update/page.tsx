@@ -5,11 +5,12 @@ import { usePrivy, getAccessToken } from '@privy-io/react-auth';
 import { Loader2, Sparkles, Copy, Check, Send } from 'lucide-react';
 import PageHeader from '@/components/dashboard/PageHeader';
 import AppLoading from '@/components/ui/AppLoading';
-import { getWorkspace, loadFinanceAnalytics, loadBankAccounts, loadBoard, getMembers } from '@/lib/crm/data';
+import { getWorkspace, loadFinanceAnalytics, loadBankAccounts, totalCash, loadBoard, getMembers } from '@/lib/crm/data';
 import { runway, fmtRunway } from '@/lib/finance/runway';
 import { gatherMetrics, hasEnough, type InvestorMetrics } from '@/lib/investor/metrics';
 import { saveNewsletter } from '@/lib/crm/newsletters';
 import { useDialog } from '@/components/ui/Dialog';
+import { money as fmt } from '@/lib/money';
 
 /**
  * The monthly investor update, drafted from real numbers.
@@ -36,7 +37,7 @@ import { useDialog } from '@/components/ui/Dialog';
  * here: an investor list is one click from a lot of inboxes.
  */
 
-const money = (n: number | null) => (n === null ? '—' : `$${Math.round(n).toLocaleString()}`);
+const money = (n: number | null) => fmt(n, undefined, { whole: true });
 const pct = (n: number | null) => (n === null ? '—' : `${n >= 0 ? '+' : ''}${n.toFixed(1)}%`);
 
 export default function InvestorUpdatePage() {
@@ -78,7 +79,7 @@ export default function InvestorUpdatePage() {
 
       // Sample accounts must not become a cash figure in an investor update.
       const cash = bank.live && bank.accounts.length
-        ? bank.accounts.reduce((a: number, x: any) => a + (Number(x.balance) || 0), 0)
+        ? totalCash(bank.accounts).cash
         : null;
       const r = cash !== null ? runway(fin.series || [], cash) : null;
 
@@ -96,6 +97,7 @@ export default function InvestorUpdatePage() {
         pipelineCount: board.live ? open.length : null,
         headcount: Array.isArray(members) && members.length ? members.length : null,
         live: fin.live,
+        currency: w.base_currency,
       }));
       setLoading(false);
     })();

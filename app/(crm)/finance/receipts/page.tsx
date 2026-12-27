@@ -11,6 +11,8 @@ import { cn } from '@/lib/utils';
 import { OBJECTS } from '@/lib/crm/registry';
 import { authHeaders, deleteFile, extractFile, fileUrl, uploadFile } from '@/lib/files/client';
 import { likelyDuplicate, receiptNote, validDate } from '@/lib/finance/receipt-read';
+import { baseCurrency, CURRENCIES, money } from '@/lib/money';
+import { NavIcon } from '@/components/dashboard/PageHeader';
 
 /**
  * Finance → Expenses → Scan receipts. Take a photo (or drop PDFs), and each one
@@ -28,7 +30,7 @@ type Phase = 'uploading' | 'reading' | 'ready' | 'saving' | 'saved' | 'failed';
 interface Item {
   key: string; file: File; preview: string | null; phase: Phase; error?: string;
   fileId?: string; source?: string; note?: string; expenseId?: string;
-  form: { vendor: string; spent_at: string; amount: string; category: string; status: string; notes: string };
+  form: { vendor: string; spent_at: string; amount: string; category: string; status: string; notes: string; currency: string };
 }
 interface Recent { file_id: string; name: string; mime_type: string | null; expense_id: string; vendor: string | null; amount: number | null; category: string | null; status: string | null; spent_at: string | null }
 
@@ -83,7 +85,8 @@ export default function ReceiptsPage() {
         form: {
           vendor: f.vendor || '', spent_at: validDate(f.date) || new Date().toISOString().slice(0, 10),
           amount: f.amount != null ? String(f.amount) : '', category: f.category && CATEGORIES.includes(f.category) ? f.category : 'other',
-          status: 'pending', notes: receiptNote({ invoice_number: f.invoice_number, vat_id: f.vat_id, tax: f.tax, currency: f.currency }),
+          status: 'pending', notes: receiptNote({ invoice_number: f.invoice_number, vat_id: f.vat_id, tax: f.tax, currency: null }),
+          currency: f.currency || baseCurrency(),
         },
       });
     } catch (e: any) {
@@ -99,7 +102,7 @@ export default function ReceiptsPage() {
     const next: Item[] = list.map((file) => ({
       key: `${file.name}-${file.size}-${Math.random().toString(36).slice(2)}`, file, phase: 'uploading',
       preview: /^image\//.test(file.type) ? URL.createObjectURL(file) : null,
-      form: { vendor: '', spent_at: new Date().toISOString().slice(0, 10), amount: '', category: 'other', status: 'pending', notes: '' },
+      form: { vendor: '', spent_at: new Date().toISOString().slice(0, 10), amount: '', category: 'other', status: 'pending', notes: '', currency: baseCurrency() },
     }));
     setItems((xs) => [...next, ...xs]);
     // One at a time: a phone uploading ten photos at once stalls all ten.
@@ -113,7 +116,7 @@ export default function ReceiptsPage() {
     patch(it.key, { phase: 'saving', error: undefined });
     const { data, error: e } = await rpc('save_receipt_expense', {
       p_privy: privy, p_workspace: ws, p_file: it.fileId,
-      p_data: { vendor: it.form.vendor.trim(), amount, spent_at: it.form.spent_at, category: it.form.category, status: it.form.status, notes: it.form.notes },
+      p_data: { vendor: it.form.vendor.trim(), amount, spent_at: it.form.spent_at, category: it.form.category, status: it.form.status, notes: it.form.notes, currency: it.form.currency },
     });
     if (e) {
       const m = String(e.message || e);
@@ -143,7 +146,7 @@ export default function ReceiptsPage() {
   return (
     <div className="flex-1 flex flex-col min-h-0">
       <header className="h-14 shrink-0 flex items-center gap-2 page-x">
-        <h1 className="text-base font-medium text-primary mr-auto">Receipts</h1>
+        <h1 className="text-base font-medium text-primary mr-auto inline-flex items-center gap-2"><NavIcon />Receipts</h1>
       </header>
       <div className="flex-1 min-h-0 overflow-y-auto page-pad space-y-5">
         {error && <p className="text-sm text-danger" role="alert">{error}</p>}
@@ -191,7 +194,12 @@ export default function ReceiptsPage() {
                         <label className="block"><span className={label}>Date</span>
                           <input type="date" className={field} value={it.form.spent_at} onChange={(e) => patchForm(it.key, { spent_at: e.target.value })} /></label>
                         <label className="block"><span className={label}>Amount</span>
-                          <input inputMode="decimal" className={field} value={it.form.amount} onChange={(e) => patchForm(it.key, { amount: e.target.value.replace(/[^0-9.,]/g, '') })} /></label>
+                          <span className="flex gap-1.5">
+                            <input inputMode="decimal" className={field} value={it.form.amount} onChange={(e) => patchForm(it.key, { amount: e.target.value.replace(/[^0-9.,]/g, '') })} />
+                            <select aria-label="Currency" className={`${field} !w-20 shrink-0`} value={it.form.currency} onChange={(e) => patchForm(it.key, { currency: e.target.value })}>
+                              {[...new Set([it.form.currency, ...CURRENCIES])].map((c) => <option key={c}>{c}</option>)}
+                            </select>
+                          </span></label>
                         <label className="block"><span className={label}>Category</span>
                           <select className={field} value={it.form.category} onChange={(e) => patchForm(it.key, { category: e.target.value })}>
                             {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -212,7 +220,7 @@ export default function ReceiptsPage() {
                     </>
                   )}
                   {it.phase === 'saved' && (
-                    <p className="text-sm text-secondary">{it.form.vendor} · {it.form.amount} · {it.form.spent_at} — <Link href={`/objects/expenses?ref=${it.expenseId}`} className="underline">open the expense</Link></p>
+                    <p className="text-sm text-secondary">{it.form.vendor} · {money(it.form.amount.replace(',', '.'), it.form.currency)} · {it.form.spent_at} — <Link href={`/objects/expenses?ref=${it.expenseId}`} className="underline">open the expense</Link></p>
                   )}
                 </div>
               </div>

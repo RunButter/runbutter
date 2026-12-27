@@ -12,6 +12,7 @@ import { loadPostBoard, EMPTY_BOARD, type PostBoardGraph } from '@/lib/crm/postb
 import { useDialog } from '@/components/ui/Dialog';
 import DataBadge from '@/components/ui/DataBadge';
 import AppLoading from '@/components/ui/AppLoading';
+import { NavIcon } from '@/components/dashboard/PageHeader';
 
 const PLATFORM_CHIP: Record<string, string> = {
   instagram: 'bg-accent/10 text-accent ring-accent/30',
@@ -78,7 +79,7 @@ export default function PostsPage() {
   return (
     <>
       <header className="h-16 shrink-0 flex items-center gap-3 page-x">
-        <h1 className="text-md font-medium text-primary">Posts</h1>
+        <h1 className="text-md font-medium text-primary inline-flex items-center gap-2"><NavIcon />Posts</h1>
         <span className="text-2xs font-semibold text-tertiary bg-surface-hover rounded-md px-1.5 py-0.5 tabular-nums">{posts.length}</span>
         <DataBadge live={live} />
         <span className="text-xs text-tertiary hidden xl:inline truncate">Plan, review and publish social posts</span>

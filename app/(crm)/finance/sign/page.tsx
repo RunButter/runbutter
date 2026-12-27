@@ -7,6 +7,7 @@ import { getWorkspace, type WorkspaceContext } from '@/lib/crm/data';
 import { listSignDocuments, createSignRequest, voidSignDocument, downloadSignDocument, type SignDocument } from '@/lib/sign/client';
 import { useDialog } from '@/components/ui/Dialog';
 import AppLoading from '@/components/ui/AppLoading';
+import { NavIcon } from '@/components/dashboard/PageHeader';
 
 const STATUS_TONE: Record<string, string> = {
   sent: 'bg-warning/10 text-warning ring-warning/30',
@@ -47,7 +48,7 @@ export default function SignPage() {
   return (
     <>
       <header className="h-16 shrink-0 flex items-center gap-3 page-x">
-        <h1 className="text-md font-medium text-primary">Signatures</h1>
+        <h1 className="text-md font-medium text-primary inline-flex items-center gap-2"><NavIcon />Signatures</h1>
         <span className="text-2xs font-semibold text-tertiary bg-surface-hover rounded-md px-1.5 py-0.5 tabular-nums">{rows.length}</span>
         <span className="text-xs text-tertiary hidden lg:inline truncate">Each signer gets a private link; the signed PDF goes to everyone.</span>
         {canManage && (

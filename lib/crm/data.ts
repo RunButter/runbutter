@@ -8,6 +8,7 @@ import { MOCK_OBJECT_ROWS, mockBoard, MOCK_FINANCE, mockFinanceAnalytics, mockRo
 import type { PipelineKind, PipelineStage, PipelineRecord } from './types';
 import { planLimitMessage } from '@/lib/plans';
 import { rpc } from '@/lib/rpc';
+import { setBaseCurrency } from '@/lib/money';
 
 export interface RecordsResult { rows: any[]; live: boolean }
 export interface BoardResult { stages: PipelineStage[]; records: PipelineRecord[]; live: boolean }
@@ -21,7 +22,7 @@ async function resolveWorkspace(privyUserId: string): Promise<string | null> {
 
 // `plan` drives entitlements (lib/plans.ts). get_my_workspace already returns
 // it; it used to be dropped here, which is why the CRM shell couldn't gate.
-export interface WorkspaceContext { id: string; name: string; role: string; plan: string }
+export interface WorkspaceContext { id: string; name: string; role: string; plan: string; base_currency: string }
 // Sidebar unread badges: count of NEW records per tab since the client's
 // per-tab last-seen timestamps (a { slug: ISO } map). Best-effort — returns {}
 // on any error so the nav never breaks.
@@ -70,7 +71,8 @@ export async function getWorkspace(privyUserId: string): Promise<WorkspaceContex
     // NOT coerced to 'free'. An empty plan means "we did not learn it", and
     // PlanGate has to be able to tell that apart from a genuine Free workspace
     // or it walls off paying customers whenever a read comes back thin.
-    const ws: WorkspaceContext = { id: d.id, name: d.name, role: d.role || 'member', plan: d.plan || '' };
+    const ws: WorkspaceContext = { id: d.id, name: d.name, role: d.role || 'member', plan: d.plan || '', base_currency: d.base_currency || 'USD' };
+    setBaseCurrency(ws.base_currency);
     wsCache = { key: privyUserId, value: ws };
     return ws;
   })();
@@ -282,6 +284,8 @@ export interface FinanceSeriesPoint { month: string; label: string; revenue: num
 export interface FinanceAnalytics {
   revenue: number; costs: number; net: number; outstanding: number; margin: number;
   series: FinanceSeriesPoint[]; live: boolean;
+  /** How many invoices and expenses are in a currency with no known rate, and so in no total. */
+  unconverted?: number;
 }
 
 export async function loadFinanceAnalytics(privyUserId: string | null, months: number): Promise<FinanceAnalytics> {
@@ -299,6 +303,7 @@ export async function loadFinanceAnalytics(privyUserId: string | null, months: n
       net: +d.net || 0,
       outstanding: +d.outstanding || 0,
       margin: +d.margin || 0,
+      unconverted: +d.unconverted || 0,
       series: Array.isArray(d.series)
         ? d.series.map((p: any) => ({ month: p.month, label: p.label, revenue: +p.revenue || 0, costs: +p.costs || 0 }))
         : [],
@@ -310,7 +315,9 @@ export async function loadFinanceAnalytics(privyUserId: string | null, months: n
 }
 
 // ── Transactions / bank ledger (Finance — Midday-style) ───────────────────────
-export interface BankAccount { id: string; name: string; currency: string; institution?: string | null; opening_balance: number; balance: number; txn_count: number }
+export interface BankAccount { id: string; name: string; currency: string; institution?: string | null; opening_balance: number; balance: number; txn_count: number;
+  /** The balance in the reporting currency (0142). Null: no rate known. Absent: sample data or an older database. */
+  base_balance?: number | null }
 export interface LedgerTxn {
   id: string; txn_date: string; description: string | null; amount: number; currency: string;
   category: string | null; method: string; status: string; tax_rate?: number | null;
@@ -318,7 +325,7 @@ export interface LedgerTxn {
   matched_invoice_id: string | null; matched_expense_id: string | null;
   match: string | null; match_kind: 'invoice' | 'expense' | null;
 }
-export interface LedgerSummary { inflow: number; outflow: number; net: number; count: number; unreconciled: number }
+export interface LedgerSummary { inflow: number; outflow: number; net: number; count: number; unreconciled: number; currency?: string; unconverted?: number }
 export interface Ledger { summary: LedgerSummary; rows: LedgerTxn[]; live: boolean }
 export interface MatchSuggestion { kind: 'invoice' | 'expense'; id: string; label: string; amount: number; date: string | null; status: string }
 
@@ -334,6 +341,16 @@ export async function loadBankAccounts(privyUserId: string | null): Promise<{ ac
   } catch {
     return fallback;
   }
+}
+
+/** Cash across accounts, in the reporting currency. An account with no known rate is left out and counted. */
+export function totalCash(accounts: BankAccount[]): { cash: number; skipped: number } {
+  let cash = 0, skipped = 0;
+  for (const a of accounts) {
+    const v = a.base_balance === undefined ? a.balance : a.base_balance;
+    if (v === null) skipped++; else cash += Number(v) || 0;
+  }
+  return { cash, skipped };
 }
 
 export async function createBankAccount(privyUserId: string, name: string, currency: string, opening: number, institution?: string): Promise<{ id?: string; error?: string }> {
@@ -360,7 +377,7 @@ export async function loadLedger(privyUserId: string | null, accountId: string |
     const d = data as any;
     const s = d.summary || {};
     return {
-      summary: { inflow: +s.inflow || 0, outflow: +s.outflow || 0, net: +s.net || 0, count: +s.count || 0, unreconciled: +s.unreconciled || 0 },
+      summary: { inflow: +s.inflow || 0, outflow: +s.outflow || 0, net: +s.net || 0, count: +s.count || 0, unreconciled: +s.unreconciled || 0, currency: s.currency, unconverted: +s.unconverted || 0 },
       rows: Array.isArray(d.rows) ? d.rows.map((r: any) => ({ ...r, amount: +r.amount || 0 })) : [],
       live: true,
     };

@@ -2,6 +2,7 @@
 
 import type { Bucket } from '@/lib/insights/run';
 import type { ChartKind } from '@/lib/insights/spec';
+import { money } from '@/lib/money';
 
 /**
  * The answer, drawn.
@@ -17,11 +18,12 @@ import type { ChartKind } from '@/lib/insights/spec';
  */
 
 const fmt = (n: number, currency: boolean) => {
+  if (currency) return money(n, undefined, { compact: Math.abs(n) >= 1000 });
   const abs = Math.abs(n);
   const s = abs >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M`
     : abs >= 1000 ? `${(n / 1000).toFixed(abs >= 10_000 ? 0 : 1)}k`
       : Number.isInteger(n) ? String(n) : n.toFixed(2);
-  return currency ? `$${s}` : s;
+  return s;
 };
 
 const ACCENT = 'hsl(var(--chart-1))';

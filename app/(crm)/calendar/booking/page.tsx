@@ -13,6 +13,7 @@ import {
   LOCATIONS, cancelBooking, deleteBookingPage, embedCode, loadBookingPages, loadBookings, saveBookingPage, slugify,
   type BookingPage, type BookingRow,
 } from '@/lib/booking/client';
+import { NavIcon } from '@/components/dashboard/PageHeader';
 
 /**
  * Calendar → Booking pages (0135): "book a meeting with me" links, without a
@@ -172,7 +173,7 @@ export default function BookingPagesPage() {
   return (
     <div className="flex-1 flex flex-col min-h-0">
       <header className="h-14 shrink-0 flex items-center gap-3 page-x">
-        <h1 className="text-base font-medium text-primary">Booking pages</h1>
+        <h1 className="text-base font-medium text-primary inline-flex items-center gap-2"><NavIcon />Booking pages</h1>
         <div className="ml-auto flex items-center gap-2">
           {!viewer && !e && (
             <button onClick={startNew} className="h-8 px-3 inline-flex items-center gap-1.5 rounded-lg text-sm font-semibold text-inverse-fg bg-inverse hover:bg-inverse/90">

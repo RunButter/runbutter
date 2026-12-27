@@ -8,6 +8,7 @@ import { rpc } from '@/lib/rpc';
 import { useDialog } from '@/components/ui/Dialog';
 import AppLoading from '@/components/ui/AppLoading';
 import PushToggle from '@/components/crm/PushToggle';
+import { NavIcon } from '@/components/dashboard/PageHeader';
 
 interface Channel { id: string; platform: string; webhook_token: string; has_token: boolean; allowed_senders: string[]; autonomy: 'suggest' | 'auto'; enabled: boolean }
 
@@ -43,7 +44,7 @@ export default function AssistantPage() {
   return (
     <>
       <header className="h-16 shrink-0 flex items-center gap-3 page-x">
-        <h1 className="text-md font-medium text-primary">Assistant</h1>
+        <h1 className="text-md font-medium text-primary inline-flex items-center gap-2"><NavIcon />Assistant</h1>
         <span className="text-2xs font-semibold text-tertiary bg-surface-hover rounded-md px-1.5 py-0.5 tabular-nums">{rows.length}</span>
         {canManage && (
           <button onClick={() => setEditing({ platform: 'telegram', autonomy: 'auto', enabled: true, allowed_senders: [] })}

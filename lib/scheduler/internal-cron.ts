@@ -61,6 +61,14 @@ export function startInternalCron(): void {
           await sendBookingReminders(admin, 25);
         } catch (e) { warnOnce('booking reminders', e); }
       }
+      // Exchange rates: soon after boot, then every six hours (the ECB publishes
+      // once a working day). Without them no foreign invoice is in any total.
+      if (minute % 360 === 2) {
+        try {
+          const { keepFxFresh } = await import('@/lib/finance/fx-refresh');
+          await keepFxFresh(admin);
+        } catch (e) { warnOnce('exchange rates', e); }
+      }
       // Agents: every ten minutes, like the documented cron. The coarsest agent
       // schedule is hourly and each run spends the workspace's own AI credit.
       if (minute % 10 === 1) {
@@ -74,7 +82,7 @@ export function startInternalCron(): void {
     }
   };
 
-  console.log('[runbutter] built-in scheduler on — automations every minute, booking reminders every 5, scheduled agents every 10 minutes (RUNBUTTER_INTERNAL_CRON=off to disable)');
+  console.log('[runbutter] built-in scheduler on — automations every minute, booking reminders every 5, scheduled agents every 10 minutes, exchange rates every 6 hours (RUNBUTTER_INTERNAL_CRON=off to disable)');
   // First tick after the server has settled, then every minute.
   setTimeout(() => { void tick(); }, 20_000).unref?.();
   setInterval(() => { void tick(); }, 60_000).unref?.();

@@ -76,6 +76,7 @@ function readMetrics(raw: any): InvestorMetrics | null {
     cash: num(raw.cash), runwayMonths: num(raw.runwayMonths), burn: num(raw.burn),
     pipelineValue: num(raw.pipelineValue), pipelineCount: num(raw.pipelineCount),
     headcount: num(raw.headcount), missing: [],
+    currency: /^[A-Z]{3}$/.test(String(raw.currency || '')) ? raw.currency : undefined,
   };
 }
 

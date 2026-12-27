@@ -9,7 +9,7 @@ import {
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { OBJECTS } from '@/lib/crm/registry';
 import {
-  loadLedger, loadBankAccounts, createBankAccount, deleteBankAccount,
+  loadLedger, loadBankAccounts, totalCash, createBankAccount, deleteBankAccount,
   reconcileTransaction, suggestMatches, bulkUpdateTransactions,
   updateRecord, deleteRecord, importRecords,
   type LedgerTxn, type BankAccount, type LedgerSummary, type MatchSuggestion,
@@ -19,11 +19,14 @@ import RecordForm from '@/components/crm/RecordForm';
 import { useDialog } from '@/components/ui/Dialog';
 import DataBadge from '@/components/ui/DataBadge';
 import AppLoading from '@/components/ui/AppLoading';
+import { money as fmt, baseCurrency, CURRENCIES } from '@/lib/money';
+import { NavIcon } from '@/components/dashboard/PageHeader';
 
 const PERIODS = [{ label: '1M', months: 1 }, { label: '3M', months: 3 }, { label: '6M', months: 6 }, { label: '12M', months: 12 }];
 const OBJ = OBJECTS.transactions;
 
-const money = (n: number) => (n < 0 ? '−' : '') + '$' + Math.abs(Math.round(n)).toLocaleString();
+// Cents are shown: a bank line of 3.35 printed as 3 is a line nobody can match to a statement.
+const money = (n: number, cur?: string) => fmt(n, cur);
 const fmtDate = (s?: string | null) => {
   if (!s) return '—';
   const [y, m, d] = String(s).slice(0, 10).split('-').map(Number);
@@ -117,12 +120,12 @@ export default function TransactionsPage() {
     reload(); reloadAccounts();
   };
 
-  const totalCash = accounts.reduce((s, a) => s + a.balance, 0);
+  const { cash } = totalCash(accounts);
 
   return (
     <>
       <header className="h-16 shrink-0 flex items-center gap-3 page-x">
-        <h1 className="text-md font-medium text-primary">Transactions</h1>
+        <h1 className="text-md font-medium text-primary inline-flex items-center gap-2"><NavIcon />Transactions</h1>
         <DataBadge live={live} />
         <div className="ml-auto flex items-center gap-1.5">
           <div className="relative hidden md:block">
@@ -152,7 +155,7 @@ export default function TransactionsPage() {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <button onClick={() => setForm({ initial: { txn_date: new Date().toISOString().slice(0, 10), status: 'posted', method: 'transfer' } })} disabled={!canEdit}
+          <button onClick={() => setForm({ initial: { txn_date: new Date().toISOString().slice(0, 10), status: 'posted', method: 'transfer', currency: accounts.find((x) => x.id === activeAccountId)?.currency || '' } })} disabled={!canEdit}
             className="h-7 px-2.5 inline-flex items-center gap-1.5 rounded-md text-xs font-semibold text-inverse-fg bg-inverse hover:bg-inverse/90 shadow-sm disabled:opacity-40" title={!canEdit ? 'Sign in to add' : ''}><Plus className="w-3.5 h-3.5" /> New</button>
         </div>
       </header>
@@ -162,13 +165,13 @@ export default function TransactionsPage() {
         <button onClick={() => setAccount(null)}
           className={`h-9 shrink-0 px-3 rounded-lg text-left ring-1 transition-colors ${account === null ? 'bg-surface ring-strong shadow-sm' : 'ring-subtle hover:bg-surface-sunken'}`}>
           <div className="text-xs font-semibold text-primary leading-tight">All accounts</div>
-          <div className="text-2xs tabular-nums text-secondary leading-tight">{money(totalCash)}</div>
+          <div className="text-2xs tabular-nums text-secondary leading-tight">{money(cash)}</div>
         </button>
         {accounts.map((a) => (
           <button key={a.id} onClick={() => setAccount(a.id)}
             className={`h-9 shrink-0 px-3 rounded-lg text-left ring-1 transition-colors ${account === a.id ? 'bg-surface ring-strong shadow-sm' : 'ring-subtle hover:bg-surface-sunken'}`}>
             <div className="text-xs font-semibold text-primary leading-tight flex items-center gap-1.5"><Landmark className="w-3 h-3 text-tertiary" /> {a.name}</div>
-            <div className={`text-2xs tabular-nums leading-tight ${a.balance < 0 ? 'text-danger' : 'text-secondary'}`}>{money(a.balance)}</div>
+            <div className={`text-2xs tabular-nums leading-tight ${a.balance < 0 ? 'text-danger' : 'text-secondary'}`}>{money(a.balance, a.currency)}</div>
           </button>
         ))}
         <button onClick={() => setAddingAccount(true)} disabled={!canEdit}
@@ -178,9 +181,9 @@ export default function TransactionsPage() {
       {/* Summary cards */}
       <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-3 page-x py-3">
         {[
-          { label: 'Money in', value: money(summary.inflow), tone: 'text-success', icon: ArrowUpRight },
-          { label: 'Money out', value: money(summary.outflow), tone: 'text-danger', icon: ArrowDownRight },
-          { label: 'Net', value: money(summary.net), tone: summary.net >= 0 ? 'text-success' : 'text-danger', icon: ArrowLeftRightGlyph },
+          { label: 'Money in', value: money(summary.inflow, summary.currency), tone: 'text-success', icon: ArrowUpRight },
+          { label: 'Money out', value: money(summary.outflow, summary.currency), tone: 'text-danger', icon: ArrowDownRight },
+          { label: 'Net', value: money(summary.net, summary.currency), tone: summary.net >= 0 ? 'text-success' : 'text-danger', icon: ArrowLeftRightGlyph },
           { label: 'To reconcile', value: String(summary.unreconciled), tone: summary.unreconciled > 0 ? 'text-warning' : 'text-tertiary', icon: Link2 },
         ].map((c) => (
           <div key={c.label} className="card-surface p-3.5">
@@ -237,7 +240,7 @@ export default function TransactionsPage() {
                           ? <span className="inline-flex items-center gap-1 text-2xs font-semibold text-accent"><Link2 className="w-3 h-3" /> {r.match}</span>
                           : <span className="text-2xs text-tertiary">—</span>}
                       </td>
-                      <td className={`px-3 h-[44px] border-b border-subtle text-right tabular-nums font-semibold ${r.amount < 0 ? 'text-danger' : 'text-success'}`}>{money(r.amount)}</td>
+                      <td className={`px-3 h-[44px] border-b border-subtle text-right tabular-nums font-semibold ${r.amount < 0 ? 'text-danger' : 'text-success'}`}>{money(r.amount, r.currency)}</td>
                     </tr>
                   );
                 })}
@@ -388,7 +391,7 @@ function ReconcileDrawer({ txn, privy, canEdit, categorySuggestions, onClose, on
         <div className="flex-1 overflow-y-auto p-4 2xl:p-6 space-y-5">
           <div>
             <div className="text-md font-medium text-primary">{txn.description || '—'}</div>
-            <div className={`text-2xl font-semibold tabular-nums ${out ? 'text-danger' : 'text-success'}`}>{money(txn.amount)}</div>
+            <div className={`text-2xl font-semibold tabular-nums ${out ? 'text-danger' : 'text-success'}`}>{money(txn.amount, txn.currency)}</div>
             <div className="text-xs text-tertiary mt-0.5">{fmtDate(txn.txn_date)} · {txn.account || 'No account'} · {txn.method.replace(/_/g, ' ')}</div>
           </div>
 
@@ -459,7 +462,7 @@ function ReconcileDrawer({ txn, privy, canEdit, categorySuggestions, onClose, on
 // ── Add bank account ──────────────────────────────────────────────────────────
 function AddAccount({ privy, onClose, onSaved }: { privy: string | null; onClose: () => void; onSaved: (id?: string) => void }) {
   const [name, setName] = useState('');
-  const [currency, setCurrency] = useState('USD');
+  const [currency, setCurrency] = useState(baseCurrency());
   const [institution, setInstitution] = useState('');
   const [opening, setOpening] = useState('');
   const [busy, setBusy] = useState(false);
@@ -469,7 +472,7 @@ function AddAccount({ privy, onClose, onSaved }: { privy: string | null; onClose
     if (!privy) { setError('Sign in to add an account.'); return; }
     if (!name.trim()) { setError('Name is required.'); return; }
     setBusy(true); setError('');
-    const res = await createBankAccount(privy, name.trim(), currency.trim() || 'USD', Number(opening) || 0, institution.trim());
+    const res = await createBankAccount(privy, name.trim(), currency.trim(), Number(opening) || 0, institution.trim());
     setBusy(false);
     if (res.error) { setError(res.error); return; }
     onSaved(res.id);
@@ -487,7 +490,9 @@ function AddAccount({ privy, onClose, onSaved }: { privy: string | null; onClose
             <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Business checking" className="w-full h-9 px-2.5 text-sm rounded-md bg-surface ring-1 ring-subtle shadow-sm focus:ring-2 focus:ring-accent/30 outline-none" /></label>
           <div className="grid grid-cols-2 gap-3">
             <label className="block"><span className="block text-xs font-semibold text-secondary mb-1">Currency</span>
-              <input value={currency} onChange={(e) => setCurrency(e.target.value)} className="w-full h-9 px-2.5 text-sm rounded-md bg-surface ring-1 ring-subtle shadow-sm focus:ring-2 focus:ring-accent/30 outline-none uppercase" /></label>
+              <select value={currency} onChange={(e) => setCurrency(e.target.value)} className="w-full h-9 px-2.5 text-sm rounded-md bg-surface ring-1 ring-subtle shadow-sm focus:ring-2 focus:ring-accent/30 outline-none">
+                {[...new Set([currency, ...CURRENCIES])].map((c) => <option key={c}>{c}</option>)}
+              </select></label>
             <label className="block"><span className="block text-xs font-semibold text-secondary mb-1">Opening balance</span>
               <input type="number" value={opening} onChange={(e) => setOpening(e.target.value)} placeholder="0" className="w-full h-9 px-2.5 text-sm rounded-md bg-surface ring-1 ring-subtle shadow-sm focus:ring-2 focus:ring-accent/30 outline-none" /></label>
           </div>

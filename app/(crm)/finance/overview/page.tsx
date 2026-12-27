@@ -4,13 +4,16 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePrivy } from '@privy-io/react-auth';
 import { TrendingUp, Wallet, PiggyBank, Clock, Receipt, ArrowUpRight, ArrowLeftRight } from 'lucide-react';
-import { loadFinanceAnalytics, loadBankAccounts, type FinanceAnalytics, type BankAccount } from '@/lib/crm/data';
+import { loadFinanceAnalytics, loadBankAccounts, totalCash, type FinanceAnalytics, type BankAccount } from '@/lib/crm/data';
 import FinanceChart from '@/components/crm/FinanceChart';
 import StatCard, { monthlyMomentum } from '@/components/ui/StatCard';
 import DataBadge from '@/components/ui/DataBadge';
 import AppLoading from '@/components/ui/AppLoading';
+import { money as fmt } from '@/lib/money';
+import CurrencyPicker, { UnconvertedNote } from '@/components/crm/CurrencyPicker';
+import { NavIcon } from '@/components/dashboard/PageHeader';
 
-const money = (n: number) => '$' + Math.round(n).toLocaleString();
+const money = (n: number) => fmt(n, undefined, { whole: true });
 
 const PERIODS: { label: string; months: number }[] = [
   { label: '1M', months: 1 },
@@ -35,7 +38,7 @@ export default function FinanceOverview() {
 
   useEffect(() => { if (ready) loadBankAccounts(privy).then((r) => setAccounts(r.accounts)); }, [ready, privy]);
 
-  const totalCash = accounts.reduce((s, a) => s + a.balance, 0);
+  const { cash } = totalCash(accounts);
 
   const live = fin?.live ?? false;
   const net = fin?.net ?? 0;
@@ -55,9 +58,10 @@ export default function FinanceOverview() {
   return (
     <>
       <header className="h-16 shrink-0 flex items-center gap-3 page-x">
-        <h1 className="text-md font-medium text-primary">Finance</h1>
+        <h1 className="text-md font-medium text-primary inline-flex items-center gap-2"><NavIcon />Finance</h1>
         <DataBadge live={live} />
-        <div className="ml-auto flex items-center gap-0.5 p-0.5 rounded-lg bg-surface-hover ring-1 ring-subtle">
+        <div className="ml-auto"><CurrencyPicker privy={privy} compact /></div>
+        <div className="flex items-center gap-0.5 p-0.5 rounded-lg bg-surface-hover ring-1 ring-subtle">
           {PERIODS.map((p) => (
             <button key={p.label} onClick={() => setMonths(p.months)}
               className={`h-6 px-2.5 rounded-md text-2xs font-semibold transition-colors ${months === p.months ? 'bg-surface text-primary shadow-sm' : 'text-tertiary hover:text-secondary'}`}>
@@ -79,6 +83,8 @@ export default function FinanceOverview() {
                   spark={'spark' in c ? c.spark : undefined} trend={'trend' in c ? c.trend : undefined} />
               ))}
             </div>
+
+            {!!fin.unconverted && <UnconvertedNote n={fin.unconverted} />}
 
             {/* Revenue vs costs chart */}
             <div className="card-surface p-5">
@@ -102,14 +108,14 @@ export default function FinanceOverview() {
             {/* Quick links into the ledgers */}
             <div className="grid sm:grid-cols-3 gap-3">
               {[
-                { label: 'Transactions', desc: `Bank ledger · ${money(totalCash)} across ${accounts.length || 0} account${accounts.length === 1 ? '' : 's'}`, icon: ArrowLeftRight, href: '/finance/transactions', tone: 'text-accent' },
-                { label: 'Invoices', desc: 'Money in — accounts receivable', icon: Receipt, href: '/objects/invoices', tone: 'text-success' },
-                { label: 'Expenses', desc: 'Money out — accounts payable', icon: Wallet, href: '/objects/expenses', tone: 'text-danger' },
+                { label: 'Transactions', desc: `Bank ledger · ${money(cash)} across ${accounts.length || 0} account${accounts.length === 1 ? '' : 's'}`, icon: ArrowLeftRight, href: '/finance/transactions' },
+                { label: 'Invoices', desc: 'Money in — accounts receivable', icon: Receipt, href: '/objects/invoices' },
+                { label: 'Expenses', desc: 'Money out — accounts payable', icon: Wallet, href: '/objects/expenses' },
               ].map((q) => (
                 <Link key={q.label} href={q.href}
                   className="group flex items-center gap-3 card-surface p-4 hover:ring-strong hover:shadow-elevated transition-all">
-                  <div className="w-9 h-9 rounded-xl bg-inverse flex items-center justify-center">
-                    <q.icon className={`w-4 h-4 ${q.tone}`} />
+                  <div className="w-9 h-9 rounded-lg bg-surface-sunken ring-1 ring-subtle flex items-center justify-center">
+                    <q.icon className="w-4 h-4 text-secondary" />
                   </div>
                   <div className="min-w-0">
                     <div className="text-sm font-semibold text-primary">{q.label}</div>

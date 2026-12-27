@@ -21,6 +21,12 @@ function navIcon(path: string) {
   return best ? ICON_REGISTRY[best.icon] : undefined;
 }
 
+/** For the few headers that are laid out by hand. Goes inside their <h1>. */
+export function NavIcon() {
+  const Icon = navIcon(usePathname() || '');
+  return Icon ? <Icon className="w-4 h-4 text-tertiary shrink-0" aria-hidden /> : null;
+}
+
 // The single page header for every module.
 //
 // Sits on the CANVAS, not on a white bar with a rule under it. The shell used
@@ -36,11 +42,8 @@ export default function PageHeader({ title, subtitle, count, badge, children }: 
   badge?: ReactNode;
   children?: ReactNode;
 }) {
-  const Icon = navIcon(usePathname() || '');
-  // ONE GEOMETRY: h-16, everything on the centre line. This used to be
-  // `pt-6 pb-4 items-start` while twenty-six pages hand-rolled `h-16
-  // items-center`, so the title jumped six pixels and the actions changed
-  // height depending on which tab you opened. The subtitle sits on the same
+  // ONE GEOMETRY, everything on the centre line. Inside the app the height is
+  // 44px whatever the class says (globals.css › main header). The subtitle sits on the same
   // line, quieter, rather than adding a second row that only some pages have.
   //
   // On a phone the row WRAPS (globals.css › header.page-x): the title keeps its
@@ -51,7 +54,7 @@ export default function PageHeader({ title, subtitle, count, badge, children }: 
       <div className="min-w-0 max-w-full flex items-center gap-2">
         {/* The page's own nav icon, as in the rail — the header and the rail say
             the same thing, so a glance tells you where you are. */}
-        {Icon && <Icon className="w-4 h-4 text-tertiary shrink-0" aria-hidden />}
+        <NavIcon />
         <h1 className="text-md font-medium text-primary truncate">{title}</h1>
         {count !== undefined && (
           <span className="text-2xs font-medium text-tertiary tabular-nums">{count}</span>

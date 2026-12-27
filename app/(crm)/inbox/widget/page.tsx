@@ -7,6 +7,7 @@ import AppLoading from '@/components/ui/AppLoading';
 import SupportChat from '@/components/support/SupportChat';
 import { getWorkspace } from '@/lib/crm/data';
 import { loadWidget, saveWidget, embedSnippet, type SupportWidget } from '@/lib/support/client';
+import { NavIcon } from '@/components/dashboard/PageHeader';
 
 /**
  * Settings for the chat widget (0131): switch it on, make it look like yours,
@@ -68,7 +69,7 @@ export default function WidgetSettingsPage() {
   return (
     <div className="flex-1 flex flex-col min-h-0">
       <header className="h-16 shrink-0 flex items-center gap-3 page-x">
-        <h1 className="text-md font-medium text-primary">Chat widget</h1>
+        <h1 className="text-md font-medium text-primary inline-flex items-center gap-2"><NavIcon />Chat widget</h1>
         <span className={`text-2xs font-semibold rounded-full px-2 py-0.5 ${w.enabled ? 'bg-success/10 text-success' : 'bg-surface-hover text-tertiary'}`}>{w.enabled ? 'Live' : 'Off'}</span>
         <div className="ml-auto flex items-center gap-2">
           {dirty && canEdit && (

@@ -370,6 +370,33 @@ PIECES did. Photo/video/audio/launcher: nothing for us.
   navigation, so unmounting calls `RunButterChat.hide()` — otherwise the bubble followed visitors into
   the app.
 
+## Money has a currency (0142) + the 2026-12 review pass
+Asked to "review code, fix bugs". What was actually wrong, all of it silent:
+- **Every amount was printed with `$` and mixed currencies were added 1:1.** €100 + 100 zł read "$200".
+  `lib/money.ts` (zero imports) is the ONE formatter: `money(n, currency?)`, blank = the workspace's
+  base (`setBaseCurrency`, called by `getWorkspace`). **Never write `$` + `toLocaleString` again**, and
+  never `reduce` amounts across rows: use `sumByCurrency(rows)` on the client, `fx_convert` in SQL.
+  - SQL totals (finance analytics, ledger, forecast basis) convert at each row's OWN date and return
+    `unconverted` = the COUNT left out for want of a rate; the screen says so (`UnconvertedNote`).
+  - `workspace_currency(ws, given)` is the default for every writer: blank → base, junk → refused. A
+    transaction inherits its bank account's currency.
+  - `set_workspace_currency(…, p_relabel)` asks which mistake is being fixed: "they were PLN all along"
+    (relabel, amounts untouched) or "they really are USD" (convert in totals). `CurrencyPicker`, on
+    Finance → Overview and Settings → Branding.
+  - Rates load by themselves: `keepFxFresh` in the built-in scheduler (three years once, then daily
+    every six hours). `/api/fx/refresh` (`?days=90|all`) is for hosts without a long-lived process.
+- **Billing**: the plan comes from the PRICE (`metadata.plan` only when the price is unknown to us); `customer.subscription.updated/
+  deleted` are handled, so cancelling ends the plan; only owners/admins reach checkout; an existing
+  subscriber is sent to the Stripe portal instead of a second subscription.
+- **Security (0141)**: applicant links carry a token; `lib/security/html.ts` escapes every value put in
+  an email; `postOutbound` (`lib/security/outbound.ts`) re-checks every redirect hop. Use these, do
+  not hand-roll them.
+- **Cards**: only a DEADLINE can be overdue (`dueField`) — an expense's date is not one — and the
+  tick never means cancelled/lost (`TICK_WORDS`). It opens on Done when nothing is open.
+- `NavIcon` (exported by `components/dashboard/PageHeader.tsx`) goes inside a hand-rolled header's `<h1>`.
+- `FinanceChart` draws at its container's real width. A fixed `viewBox` scales the TEXT too: labels
+  were 4px on a phone.
+
 ## Whiteboards (0140) + Cards view + Ask AI (2026-12)
 Asked for "the whiteboards and other features" from the Accordee demo — the LOOK and the ideas, none
 of their code.
@@ -1859,8 +1886,10 @@ skills builder with zip import · `/ai-cost`, a public free tool · runway on th
 ## Owner actions outstanding (not code — things only the owner can do)
 These are the difference between "shipped" and "working", and every one of them
 is currently blocking something visible. Ask before assuming any is done.
-- **Run 0140** (Whiteboards: linked customer + gallery thumbnails; without it boards still work
-  and template boards still create, but the customer link is refused).
+- ~~Run 0140~~ — run by the owner 2026-12.
+- **Run 0141 and 0142** (applicant links; currencies), then pick the reporting currency on Finance.
+- **Stripe webhook: add `customer.subscription.updated` and `customer.subscription.deleted`**, and turn
+  on the Customer portal, or a cancelled plan stays active. Steps in `docs/going-live.md`.
 - **Run 0139** (fixes three functions that are BROKEN IN PRODUCTION today: HR → Analytics,
   Cal.com booking webhooks, overdue-invoice reminders — see "Calling every function" below).
 - **Run 0135–0138** (booking pages, time & leave, receipts, surveys) — `npm run migrate`; book one
@@ -1960,9 +1989,8 @@ trailer. Standing rule: **commit + push after every finished task, don't ask.**
      `STARTER`/`PRO` names still read as a fallback). `NEXT_PUBLIC_*` is inlined at build time, so
      changing one is a redeploy. A `prod_…` id where a `price_…` belongs is caught with a message
      that says which is which.
-   - **The webhook trusts `session.metadata.plan`** — our own checkout sets it — and falls back to
-     price ids, then to the CHEAPEST paid tier. It used to default to the most expensive one
-     whenever it could not recognise a price.
+   - **The webhook derives the plan from the PRICE id first**, then `metadata.plan`, then the
+     CHEAPEST paid tier, never the most expensive.
 2. ~~Onboarding provisioning is fragile~~ — **fixed by 0076.** `ensure_workspace()` creates company +
    membership + template + `accounts` row in ONE transaction behind a verified Privy token
    (`/api/onboarding/provision`), so it cannot half-succeed and leave someone with no workspace. It is

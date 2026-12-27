@@ -9,6 +9,7 @@ import StatCard from '@/components/ui/StatCard';
 import SiteEngagement from '@/components/crm/SiteEngagement';
 import DataBadge from '@/components/ui/DataBadge';
 import AppLoading from '@/components/ui/AppLoading';
+import { NavIcon } from '@/components/dashboard/PageHeader';
 
 const PERIODS = [
   { label: '7D', days: 7 },
@@ -132,7 +133,7 @@ export default function WebAnalytics() {
   return (
     <>
       <header className="h-16 shrink-0 flex items-center gap-3 page-x">
-        <h1 className="text-md font-medium text-primary">Web analytics</h1>
+        <h1 className="text-md font-medium text-primary inline-flex items-center gap-2"><NavIcon />Web analytics</h1>
         <DataBadge live={live} />
         {sites.length > 1 && (
           <select value={siteId || ''} onChange={(e) => { setSiteId(e.target.value); setJustAdded(null); }}

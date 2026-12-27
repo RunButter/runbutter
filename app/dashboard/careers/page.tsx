@@ -12,6 +12,7 @@ import { revalidateCareersPage } from '@/lib/hr/company';
 import CareersPageCard from '@/components/crm/CareersPageCard';
 import HrCompanyNotice from '@/components/crm/HrCompanyNotice';
 import EmptyState from '@/components/ui/EmptyState';
+import { NavIcon } from '@/components/dashboard/PageHeader';
 
 interface Role { id: string; title: string; department: string | null; is_active: boolean; is_published: boolean }
 
@@ -76,7 +77,7 @@ export default function CareersAdminPage() {
   return (
     <>
       <header className="h-16 shrink-0 flex items-center gap-3 page-x">
-        <h1 className="text-md font-medium text-primary">Careers page</h1>
+        <h1 className="text-md font-medium text-primary inline-flex items-center gap-2"><NavIcon />Careers page</h1>
         <span className="text-2xs font-semibold text-tertiary bg-surface-hover rounded-md px-1.5 py-0.5 tabular-nums">
           {publicCount} public
         </span>

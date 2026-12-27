@@ -7,7 +7,7 @@ import {
   Wallet, PiggyBank, Target, Users, ArrowUpRight, ArrowRight, TrendingUp, Megaphone, FolderKanban, Receipt, Calendar, Briefcase,
 } from 'lucide-react';
 import {
-  getWorkspace, loadFinanceAnalytics, loadBankAccounts, loadBoard, loadLedger,
+  getWorkspace, totalCash, loadFinanceAnalytics, loadBankAccounts, loadBoard, loadLedger,
   type WorkspaceContext, type FinanceAnalytics, type BankAccount, type LedgerTxn,
 } from '@/lib/crm/data';
 import type { PipelineRecord } from '@/lib/crm/types';
@@ -21,8 +21,10 @@ import HomeExtras from '@/components/crm/HomeExtras';
 import DataBadge from '@/components/ui/DataBadge';
 import AppLoading from '@/components/ui/AppLoading';
 import { useNav } from '@/lib/crm/nav';
+import { money as fmt, sumByCurrency } from '@/lib/money';
+import { NavIcon } from '@/components/dashboard/PageHeader';
 
-const money = (n: number) => (n < 0 ? '−' : '') + '$' + Math.abs(Math.round(n)).toLocaleString();
+const money = (n: number, cur?: string) => fmt(n, cur, { whole: true });
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
 const fmtDate = (s?: string | null) => {
   if (!s) return '—';
@@ -62,9 +64,8 @@ export default function WorkspaceHome() {
   }, [ready, privy, reloadKey]);
 
   const live = !!ws;
-  const cash = accounts.reduce((s, a) => s + a.balance, 0);
+  const { cash } = totalCash(accounts);
   const openDeals = deals.filter((d) => d.status === 'active');
-  const pipelineValue = openDeals.reduce((s, d) => s + (d.amount || 0), 0);
   const net = fin?.net ?? 0;
   // Truthful monthly net series (revenue − costs) for the Net-profit sparkline.
   const netSeries = fin?.series?.map((p) => p.revenue - p.costs) ?? [];
@@ -79,7 +80,7 @@ export default function WorkspaceHome() {
   const kpis = [
     { label: 'Cash in bank', value: money(cash), sub: `${accounts.length} account${accounts.length === 1 ? '' : 's'}`, icon: Wallet, tone: cash < 0 ? 'text-danger' : 'text-success', href: '/finance/transactions' },
     { label: 'Net profit', value: fin ? money(net) : '—', sub: fin ? `${fin.margin}% margin · 12M` : '—', icon: PiggyBank, tone: net >= 0 ? 'text-success' : 'text-danger', href: '/finance/overview', spark: netSeries, trend: monthlyMomentum(netSeries) },
-    { label: 'Open pipeline', value: money(pipelineValue), sub: `${openDeals.length} active deal${openDeals.length === 1 ? '' : 's'}`, icon: Target, tone: 'text-accent', href: '/pipelines/sales/board' },
+    { label: 'Open pipeline', value: openDeals.length ? sumByCurrency(openDeals.map((d) => ({ amount: d.amount || 0, currency: d.currency }))) : money(0), sub: `${openDeals.length} active deal${openDeals.length === 1 ? '' : 's'}`, icon: Target, tone: 'text-accent', href: '/pipelines/sales/board' },
     { label: 'Candidates', value: hr ? String(hr.stats.totalCandidates) : '—', sub: hr ? `${hr.stats.pendingReview} in review` : '—', icon: Users, tone: 'text-accent', href: '/dashboard/overview' },
   ].filter((k) => on(k.label === 'Open pipeline' ? 'Sales' : k.label === 'Candidates' ? 'HR' : 'Finance'));
   const kpiCols = ['', 'lg:grid-cols-1', 'lg:grid-cols-2', 'lg:grid-cols-3', 'lg:grid-cols-4'][kpis.length] || 'lg:grid-cols-4';
@@ -97,7 +98,7 @@ export default function WorkspaceHome() {
   return (
     <>
       <header className="h-16 shrink-0 flex items-center gap-3 page-x">
-        <h1 className="text-md font-medium text-primary">Home</h1>
+        <h1 className="text-md font-medium text-primary inline-flex items-center gap-2"><NavIcon />Home</h1>
         <DataBadge live={live} />
       </header>
 
@@ -234,7 +235,7 @@ export default function WorkspaceHome() {
                       <div className="text-sm font-semibold text-primary truncate">{t.description || '—'}</div>
                       <div className="text-2xs text-tertiary">{fmtDate(t.txn_date)}{t.category ? ` · ${t.category}` : ''}</div>
                     </div>
-                    <span className={`shrink-0 text-sm font-semibold tabular-nums ${t.amount < 0 ? 'text-danger' : 'text-success'}`}>{money(t.amount)}</span>
+                    <span className={`shrink-0 text-sm font-semibold tabular-nums ${t.amount < 0 ? 'text-danger' : 'text-success'}`}>{money(t.amount, t.currency)}</span>
                   </div>
                 ))}
               </div>

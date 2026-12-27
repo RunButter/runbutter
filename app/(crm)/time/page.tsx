@@ -10,6 +10,7 @@ import { getWorkspace } from '@/lib/crm/data';
 import { cn } from '@/lib/utils';
 import { addDays, fmtMinutes, localDay, parseDuration, weekStart } from '@/lib/time/units';
 import { deleteEntry, loadPickers, loadTime, saveEntry, startTimer, stopTimer, type TimeData, type TimeEntry } from '@/lib/time/client';
+import { NavIcon } from '@/components/dashboard/PageHeader';
 
 /**
  * HR → Time & leave → Timesheet (0136). A timer for "what am I doing now",
@@ -132,7 +133,7 @@ export default function TimesheetPage() {
   return (
     <div className="flex-1 flex flex-col min-h-0">
       <header className="h-14 shrink-0 flex items-center gap-2 page-x">
-        <h1 className="text-base font-medium text-primary mr-auto">Timesheet</h1>
+        <h1 className="text-base font-medium text-primary mr-auto inline-flex items-center gap-2"><NavIcon />Timesheet</h1>
         {data?.is_admin && data.people && (
           <select aria-label="Whose time" className="h-8 px-2 text-sm rounded-lg bg-surface ring-1 ring-subtle" value={who || ''} onChange={(e) => { setWho(e.target.value || null); setDraft(null); }}>
             <option value="">My time</option>

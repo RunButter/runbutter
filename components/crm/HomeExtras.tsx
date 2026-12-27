@@ -46,7 +46,7 @@ export default function HomeExtras({ privy, ws }: { privy: string | null; ws: st
   // longer short-circuit on the other two — it would hide a card that had data
   // because two unrelated ones did not.
   const runwayCard = <RunwayCard privy={privy} />;
-  if (!hasUsage && todos.length === 0) return <div className="grid lg:grid-cols-2 gap-4">{runwayCard}</div>;
+  if (!hasUsage && todos.length === 0) return runwayCard;
 
   const top = usage?.by_feature?.[0];
   const rate = usage ? cacheRate(usage.totals.input, usage.totals.cached) : null;

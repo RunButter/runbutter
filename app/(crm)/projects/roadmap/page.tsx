@@ -7,6 +7,7 @@ import { loadRoadmap, type RoadmapProject } from '@/lib/crm/data';
 import RoadmapTimeline from '@/components/crm/RoadmapTimeline';
 import DataBadge from '@/components/ui/DataBadge';
 import AppLoading from '@/components/ui/AppLoading';
+import { NavIcon } from '@/components/dashboard/PageHeader';
 
 // Must stay in step with PRIORITY_COLOR in components/crm/RoadmapTimeline.tsx.
 const PRIORITY: [string, string][] = [
@@ -28,7 +29,7 @@ export default function RoadmapPage() {
   return (
     <>
       <header className="h-16 shrink-0 flex items-center gap-3 px-6 2xl:px-8 page-head">
-        <h1 className="text-md font-medium text-primary">Roadmap</h1>
+        <h1 className="text-md font-medium text-primary inline-flex items-center gap-2"><NavIcon />Roadmap</h1>
         <DataBadge live={live} />
         <div className="ml-auto hidden sm:flex items-center gap-3 text-2xs font-semibold">
           {PRIORITY.map(([label, color]) => (

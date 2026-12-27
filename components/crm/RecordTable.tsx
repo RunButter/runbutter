@@ -8,6 +8,7 @@ import Badge, { toneFor, iconFor } from '@/components/ui/Badge';
 import { useDialog } from '@/components/ui/Dialog';
 import CompanyLogo from './CompanyLogo';
 import { fmtDay } from '@/lib/utils';
+import { money, sumByCurrency } from '@/lib/money';
 
 export function FieldValue({ field, row }: { field: FieldDef; row: any }) {
   const v = row[field.key];
@@ -36,7 +37,7 @@ export function FieldValue({ field, row }: { field: FieldDef; row: any }) {
       // the fallback is the normal path for them, not a degraded one.
       return <span className="text-secondary truncate">{row[`${field.key}_label`] ?? v}</span>;
     case 'currency':
-      return <span className="font-mono text-primary">${Number(v).toLocaleString()}</span>;
+      return <span className="font-mono text-primary">{money(v, row.currency)}</span>;
     case 'date':
       return <span className="text-secondary tabular-nums whitespace-nowrap">{fmtDay(v)}</span>;
     case 'number': {
@@ -66,13 +67,17 @@ function calculate(f: FieldDef, rows: any[], c: Calc): string {
     const n = rows.filter((r) => (c === 'empty') === blank(r[f.key])).length;
     return n.toLocaleString();
   }
+  if (f.type === 'currency' && new Set(rows.filter((r) => !blank(r[f.key])).map((r) => r.currency || '')).size > 1) {
+    // Different currencies do not add up, average or compare.
+    return c === 'sum' ? sumByCurrency(rows.filter((r) => !blank(r[f.key])).map((r) => ({ amount: Number(r[f.key]), currency: r.currency }))) : 'Mixed';
+  }
   const nums = rows.filter((r) => !blank(r[f.key])).map((r) => Number(r[f.key])).filter((n) => Number.isFinite(n));
   if (nums.length === 0) return '—';
   const v = c === 'sum' ? nums.reduce((a, b) => a + b, 0)
     : c === 'avg' ? nums.reduce((a, b) => a + b, 0) / nums.length
     : c === 'min' ? Math.min(...nums) : Math.max(...nums);
-  const out = v.toLocaleString(undefined, { maximumFractionDigits: 2 });
-  return f.type === 'currency' ? '$' + out : out;
+  if (f.type === 'currency') return money(Math.round(v * 100) / 100, rows.find((r) => r.currency)?.currency);
+  return v.toLocaleString(undefined, { maximumFractionDigits: 2 });
 }
 
 function useCalcs(slug: string) {
@@ -278,7 +283,7 @@ function RecordCards({ object, rows, onRowClick }: { object: ObjectDef; rows: an
   return (
     // Its own scroll box: the page gives the table a fixed-height area, and the
     // bottom padding keeps the last card clear of the floating Copilot button.
-    <ul className="h-full overflow-auto space-y-2 pb-24">
+    <ul className="h-full overflow-auto space-y-2 px-3 pt-2 pb-24">
       {rows.map((r) => {
         const shown = rest.filter((f) => r[f.key] !== null && r[f.key] !== undefined && r[f.key] !== '').slice(0, 3);
         return (

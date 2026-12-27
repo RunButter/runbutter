@@ -9,6 +9,9 @@ import { uploadImage } from '@/lib/crm/upload';
 import { validateIban, formatIban } from '@/lib/finance/iban';
 import AppLoading from '@/components/ui/AppLoading';
 import Button from '@/components/ui/Button';
+import CurrencyPicker from '@/components/crm/CurrencyPicker';
+import { money } from '@/lib/money';
+import { NavIcon } from '@/components/dashboard/PageHeader';
 
 interface Form {
   logo_url: string; legal_name: string; address: string; accent_color: string; invoice_footer: string;
@@ -173,7 +176,7 @@ export default function BrandingPage() {
   return (
     <>
       <header className="h-16 shrink-0 flex items-center gap-3 page-x">
-        <h1 className="text-md font-medium text-primary">Branding</h1>
+        <h1 className="text-md font-medium text-primary inline-flex items-center gap-2"><NavIcon />Branding</h1>
         <span className="text-2xs text-tertiary">Logo &amp; details on your invoices and offers</span>
         <button onClick={save} disabled={saving || !privy}
           className="ml-auto h-8 px-3 rounded-md text-sm font-semibold text-inverse-fg bg-inverse hover:bg-inverse/90 inline-flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed">
@@ -271,6 +274,12 @@ export default function BrandingPage() {
                       className="w-full h-9 px-2.5 text-sm rounded-md bg-surface ring-1 ring-subtle shadow-sm focus:ring-2 focus:ring-accent/30 outline-none tabular-nums" />
                   </div>
                 ))}
+              </div>
+
+              <div className="rounded-xl ring-1 ring-subtle p-3.5">
+                <span className="text-2xs font-medium uppercase tracking-widest text-tertiary">Currency</span>
+                <div className="mt-3"><CurrencyPicker privy={privy} /></div>
+                <p className="mt-1.5 text-2xs text-tertiary">What totals are shown in, and what a new invoice, expense or deal starts as.</p>
               </div>
 
               {/* Bank details (universal) */}
@@ -407,7 +416,7 @@ export default function BrandingPage() {
                   </div>
                   <div className="mt-6 flex justify-between text-base font-semibold border-t border-subtle pt-3">
                     <span className="text-primary">Total due</span>
-                    <span style={{ color: form.accent_color }}>$4,150.00</span>
+                    <span style={{ color: form.accent_color }}>{money(4150)}</span>
                   </div>
                   {form.invoice_footer && <div className="mt-4 pt-3 border-t border-subtle text-2xs text-secondary whitespace-pre-line">{form.invoice_footer}</div>}
                 </div>

@@ -15,6 +15,7 @@ import CompanyLookupSummary from './CompanyLookupSummary';
 import {
   fillCompany, valuesFromFacts, addBoardAsPeople, companyColumnsMissing, hostOf, type CompanyFacts,
 } from '@/lib/company/client';
+import { baseCurrency } from '@/lib/money';
 
 interface Props {
   object: ObjectDef;
@@ -179,7 +180,7 @@ export default function RecordForm({ object, privyUserId, recordId, initial, sug
                     placeholder={relOptions[f.key] ? `Search ${f.label.toLowerCase()}…` : 'Loading…'} allowClear />
                 ) : f.input === 'select' ? (
                   <Select value={values[f.key] ?? ''} onChange={(e) => set(f.key, e.target.value)} className="capitalize">
-                    <option value="">—</option>
+                    <option value="">{f.key === 'currency' ? `Default (${baseCurrency()})` : '—'}</option>
                     {f.options?.map((o) => <option key={o} value={o}>{o.replace(/_/g, ' ')}</option>)}
                   </Select>
                 ) : f.input === 'textarea' ? (

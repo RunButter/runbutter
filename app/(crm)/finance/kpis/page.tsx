@@ -110,10 +110,10 @@ export default function FinanceKpisPage() {
           {(k?.unconverted ?? 0) > 0 && (
             <div className="rounded-xl bg-warning/10 ring-1 ring-warning/30 px-4 py-3">
               <p className="text-2xs text-secondary">
-                <span className="font-semibold text-primary">{M(k!.unconverted)}</span> is not included above:
+                <span className="font-semibold text-primary">Some amounts are not included below:</span>{' '}
                 there is no exchange rate for {fx?.missing?.length ? fx.missing.join(', ') : 'some currencies'} on
-                the relevant dates. Run <code className="text-secondary">/api/fx/refresh?days=90</code> to load
-                the last quarter of rates from the ECB.
+                the relevant dates. Rates from the European Central Bank load by themselves a few minutes after
+                the server starts; a currency the ECB does not publish stays out of the totals.
               </p>
             </div>
           )}
@@ -123,7 +123,7 @@ export default function FinanceKpisPage() {
             <Stat label="Owed to us" value={M(k?.receivable)} sub="unpaid invoices" />
             <Stat label="We owe" value={M(k?.payable)} sub="unpaid bills" />
             <Stat label="Working capital" value={M(k?.working_capital)} sub="cash + owed − owe" />
-            <Stat label="Revenue (12m)" value={M(k?.revenue)} />
+            <Stat label="Revenue (12m)" value={M(k?.revenue)} sub="invoiced, paid or not" />
             <Stat label="Costs (12m)" value={M(k?.costs)} />
             <Stat label="Margin" value={k?.margin_pct != null ? `${k.margin_pct}%` : '—'} />
             <Stat

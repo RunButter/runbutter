@@ -8,8 +8,10 @@ import { loadRecords } from '@/lib/crm/data';
 import StatCard from '@/components/ui/StatCard';
 import DataBadge from '@/components/ui/DataBadge';
 import AppLoading from '@/components/ui/AppLoading';
+import { money as fmt } from '@/lib/money';
+import { NavIcon } from '@/components/dashboard/PageHeader';
 
-const money = (n: number) => '$' + Math.round(n).toLocaleString();
+const money = (n: number) => fmt(n, undefined, { whole: true });
 
 const CHANNEL_TONE: Record<string, string> = {
   email: 'bg-accent', social: 'bg-accent/70', ads: 'bg-warning',
@@ -43,10 +45,10 @@ export default function MarketingOverview() {
   }, [rows]);
 
   const cards = [
-    { label: 'Active campaigns', value: String(stats.active), sub: `${rows.length} total`, icon: Megaphone, tone: 'text-accent' },
-    { label: 'Spend', value: money(stats.spend), sub: `of ${money(stats.budget)} budget`, icon: Wallet, tone: 'text-secondary' },
-    { label: 'Leads', value: stats.leads.toLocaleString(), sub: 'from all campaigns', icon: Users, tone: 'text-success' },
-    { label: 'Cost / lead', value: stats.leads ? money(stats.cpl) : '—', sub: 'spend ÷ leads', icon: Target, tone: 'text-warning' },
+    { label: 'Active campaigns', value: String(stats.active), sub: `${rows.length} total`, icon: Megaphone },
+    { label: 'Spend', value: money(stats.spend), sub: `of ${money(stats.budget)} budget`, icon: Wallet },
+    { label: 'Leads', value: stats.leads.toLocaleString(), sub: 'from all campaigns', icon: Users },
+    { label: 'Cost / lead', value: stats.leads ? money(stats.cpl) : '—', sub: 'spend ÷ leads', icon: Target },
   ];
 
   const maxSpend = Math.max(1, ...stats.byChannel.map(([, v]) => v.spend));
@@ -54,7 +56,7 @@ export default function MarketingOverview() {
   return (
     <>
       <header className="h-16 shrink-0 flex items-center gap-3 page-x">
-        <h1 className="text-md font-medium text-primary">Marketing</h1>
+        <h1 className="text-md font-medium text-primary inline-flex items-center gap-2"><NavIcon />Marketing</h1>
         <DataBadge live={live} />
       </header>
 
@@ -66,7 +68,7 @@ export default function MarketingOverview() {
             {/* KPI cards */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               {cards.map((c) => (
-                <StatCard key={c.label} label={c.label} value={c.value} sub={c.sub} icon={c.icon} tone={c.tone} />
+                <StatCard key={c.label} label={c.label} value={c.value} sub={c.sub} icon={c.icon} />
               ))}
             </div>
 
@@ -95,15 +97,15 @@ export default function MarketingOverview() {
             {/* Quick links */}
             <div className="grid sm:grid-cols-2 gap-3">
               {[
-                { label: 'Campaigns', desc: 'Plan, budget, and track results', icon: Megaphone, href: '/objects/campaigns', tone: 'text-accent' },
+                { label: 'Campaigns', desc: 'Plan, budget, and track results', icon: Megaphone, href: '/objects/campaigns' },
                 // Was "Source tracking — UTM links", which opened HR's job-board
                 // link generator. Web analytics is where visitors' sources are.
-                { label: 'Web analytics', desc: 'Visitors, sources and countries', icon: Globe, href: '/marketing/analytics', tone: 'text-accent' },
+                { label: 'Web analytics', desc: 'Visitors, sources and countries', icon: Globe, href: '/marketing/analytics' },
               ].map((q) => (
                 <Link key={q.label} href={q.href}
                   className="group flex items-center gap-3 card-surface p-4 hover:ring-strong hover:shadow-elevated transition-all">
-                  <div className="w-9 h-9 rounded-xl bg-inverse flex items-center justify-center">
-                    <q.icon className={`w-4 h-4 ${q.tone}`} />
+                  <div className="w-9 h-9 rounded-lg bg-surface-sunken ring-1 ring-subtle flex items-center justify-center">
+                    <q.icon className="w-4 h-4 text-secondary" />
                   </div>
                   <div className="min-w-0">
                     <div className="text-sm font-semibold text-primary">{q.label}</div>

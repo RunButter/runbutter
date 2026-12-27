@@ -9,6 +9,7 @@ import AppLoading from '@/components/ui/AppLoading';
 import EmptyState from '@/components/ui/EmptyState';
 import { getWorkspace } from '@/lib/crm/data';
 import { headline, loadSurveys, saveSurvey, type Survey } from '@/lib/surveys/client';
+import { NavIcon } from '@/components/dashboard/PageHeader';
 
 /**
  * Support → Surveys (0138): NPS and CSAT, asked of the customers in People.
@@ -43,7 +44,7 @@ export default function SurveysPage() {
   return (
     <div className="flex-1 flex flex-col min-h-0">
       <header className="h-14 shrink-0 flex items-center gap-2 page-x">
-        <h1 className="text-base font-medium text-primary mr-auto">Surveys</h1>
+        <h1 className="text-base font-medium text-primary mr-auto inline-flex items-center gap-2"><NavIcon />Surveys</h1>
         {!viewer && list && list.length > 0 && (
           <>
             <button onClick={() => create('nps')} className={`${btn} text-inverse-fg bg-inverse hover:bg-inverse/90`}><Plus className="w-4 h-4" />NPS</button>
