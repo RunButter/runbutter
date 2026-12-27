@@ -30,6 +30,9 @@ const csvCell = (v: unknown) => {
   return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 };
 
+const minutesOf = (e: TimeEntry) => e.running_minutes ?? e.minutes;
+const amountOf = (e: TimeEntry) => (e.billable && e.rate != null ? (minutesOf(e) / 60) * e.rate : 0);
+
 export default function TimeReportsPage() {
   const { ready, authenticated, user } = usePrivy();
   const privy = authenticated && user ? user.id : null;
@@ -59,9 +62,7 @@ export default function TimeReportsPage() {
   }, [privy]);
   useEffect(() => { reload(); }, [reload]);
 
-  const entries = data?.entries || [];
-  const minutesOf = (e: TimeEntry) => e.running_minutes ?? e.minutes;
-  const amountOf = (e: TimeEntry) => (e.billable && e.rate != null ? (minutesOf(e) / 60) * e.rate : 0);
+  const entries = useMemo(() => data?.entries || [], [data]);
   const rows = useMemo(() => {
     const m = new Map<string, { label: string; color?: string | null; minutes: number; billable: number; amount: number }>();
     for (const e of entries) {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useCallback, useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { usePrivy } from '@privy-io/react-auth';
 import { supabase } from '@/lib/supabase';
@@ -21,17 +21,7 @@ export default function PositionsPage() {
     const [searchTerm, setSearchTerm] = useState('');
     const [error, setError] = useState('');
 
-    useEffect(() => {
-        if (ready) {
-            if (!authenticated) {
-                router.push('/auth/login');
-            } else if (user) {
-                loadPositions(user.id);
-            }
-        }
-    }, [ready, authenticated, user, router]);
-
-    const loadPositions = async (privyUserId: string) => {
+    const loadPositions = useCallback(async (privyUserId: string) => {
         setError('');
         try {
             // Resolve via the ACTIVE workspace, not an arbitrary membership row
@@ -47,7 +37,7 @@ export default function PositionsPage() {
             // is indistinguishable from every role having been deleted.
             // Applicant counts come back in the same call, so the separate
             // candidates query (also revoked) is gone with it.
-            const rows = await listPositions(user!.id);
+            const rows = await listPositions(privyUserId);
             setPositions(rows.map((p) => ({ ...p, candidate_count: p.applicant_count ?? 0 })) as any);
         } catch (err: any) {
             // Previously `console.error` only, so every failure looked like "you
@@ -57,7 +47,17 @@ export default function PositionsPage() {
         } finally {
             setLoading(false);
         }
-    };
+    }, []);
+
+    useEffect(() => {
+        if (ready) {
+            if (!authenticated) {
+                router.push('/auth/login');
+            } else if (user) {
+                loadPositions(user.id);
+            }
+        }
+    }, [ready, authenticated, user, router, loadPositions]);
 
     const handleDeletePosition = async (id: string) => {
         if (!await confirmDialog('Are you sure you want to delete this position? All associated candidates and assessments will be removed.')) return;

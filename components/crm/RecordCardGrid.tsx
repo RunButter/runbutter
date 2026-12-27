@@ -7,7 +7,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import { FieldValue } from './RecordTable';
 import { updateRecord } from '@/lib/crm/data';
 import {
-  cardGroups, cardCounts, dueBucket, dueText, statusField, isDone, DONE_WORDS, type CardsTab,
+  cardGroups, cardCounts, dueBucket, dueText, statusField, isDone, TICK_WORDS, type CardsTab,
 } from '@/lib/crm/views';
 
 /**
@@ -15,7 +15,7 @@ import {
  * with a date column (and a plain card grid for one without).
  *
  * The checkbox writes the object's own DONE option (paid, done, closed — the first
- * one its form offers) through update_record. One key, so it is a partial update,
+ * one its form offers, see TICK_WORDS) through update_record. One key, so it is a partial update,
  * which is safe only because of 0088. Objects whose status has no done-like option
  * get no checkbox: a box that cannot mean anything must not be drawn.
  */
@@ -37,7 +37,7 @@ export default function RecordCardGrid({ object, rows, dateKey, privy, onOpen, o
   const doneOption = useMemo(() => {
     if (!status) return undefined;
     const ff = object.form?.find((f) => f.key === status.key);
-    return ff?.options?.find((o) => DONE_WORDS.test(o));
+    return ff?.options?.find((o) => TICK_WORDS.test(o));
   }, [object, status]);
   const relation = object.fields.find((f) => f.type === 'relation' || f.type === 'avatar' && f !== primary);
   const subtle = object.fields.filter((f) =>

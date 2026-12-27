@@ -79,6 +79,16 @@ export function calendarField(object: ObjectDef): FieldDef | undefined {
   return object.fields.find((f) => f.type === 'date');
 }
 
+/**
+ * The field that says when something is DUE, which is not every date. An expense
+ * has the day it was paid and a transaction the day it cleared; grouping those by
+ * "when" called every past one Overdue.
+ */
+export function dueField(object: ObjectDef): FieldDef | undefined {
+  return object.fields.find((f) => f.type === 'date' && DUE_WORDS.test(`${f.key} ${f.label}`.replace(/_/g, ' ')));
+}
+const DUE_WORDS = /\b(due|deadline|until|expir\w*|ends?|close|closing|renew\w*|target|next|follow[ -]?up|by|delivery)\b/i;
+
 /** A value as a group key. Null, undefined and '' are all one column, not three. */
 export function norm(v: any): string {
   const s = v === null || v === undefined ? '' : String(v);
@@ -181,6 +191,9 @@ export function cardTitle(object: ObjectDef, row: any): string {
  * that still shows the row.
  */
 export const DONE_WORDS = /^(done|paid|closed|complete|completed|won|lost|cancel+ed|resolved|archived|accepted|rejected|declined|shipped|delivered|returned|retired|signed|void|written[ _-]?off)$/i;
+
+/** The done options a tick can mean. Not "lost", "cancelled" or "retired". */
+export const TICK_WORDS = /^(done|paid|closed|completed?|won|resolved|accepted|shipped|delivered|signed)$/i;
 
 export function statusField(object: ObjectDef): FieldDef | undefined {
   return object.fields.find((f) => f.type === 'tags' && /^(status|stage|state)$/i.test(f.key));

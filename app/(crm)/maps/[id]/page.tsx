@@ -7,8 +7,7 @@ import dynamic from 'next/dynamic';
 import { usePrivy } from '@privy-io/react-auth';
 import { AlertCircle, Presentation, ChevronRight } from 'lucide-react';
 import { loadRecords } from '@/lib/crm/data';
-import { setMindMapCompany } from '@/lib/crm/mindmaps';
-import { loadMindMap, saveMindMap, type MindMapGraph } from '@/lib/crm/mindmaps';
+import { loadMindMap, saveMindMap, setMindMapCompany, type MindMapGraph } from '@/lib/crm/mindmaps';
 import AppLoading from '@/components/ui/AppLoading';
 
 // React Flow measures the DOM on mount and has no server rendering to do, so
@@ -30,6 +29,7 @@ export default function MindMapPage() {
   const { id } = useParams<{ id: string }>();
 
   const [title, setTitle] = useState('');
+  const renameSaved = useRef('');
   const [initial, setInitial] = useState<MindMapGraph | null>(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -42,6 +42,7 @@ export default function MindMapPage() {
     loadMindMap(privy, id).then(({ map, error: err }) => {
       if (err || !map) { setError(err || 'Map not found.'); return; }
       setTitle(map.title);
+      renameSaved.current = map.title;
       setInitial(map.graph);
       setOrgId(map.organization_id ?? '');
       if (map.organization_id && map.organization_name) setCompanies([{ id: map.organization_id, name: map.organization_name }]);
@@ -60,8 +61,14 @@ export default function MindMapPage() {
     setSaving(true);
     const { error: err } = await saveMindMap(privy, id, graph);
     setSaving(false);
-    if (err) setError(err);
-    else setSavedAt(`Saved ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`);
+    if (err) {
+      setError(err);
+      // Keep what failed to save, so the next change (or leaving) retries it.
+      pending.current ??= graph;
+      return;
+    }
+    setError('');
+    setSavedAt(`Saved ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`);
   }, [privy, id]);
 
   const onDirty = useCallback((g: MindMapGraph) => {
@@ -75,14 +82,13 @@ export default function MindMapPage() {
   // case of navigating away a beat after the last change.
   useEffect(() => () => { if (timer.current) { clearTimeout(timer.current); flush(); } }, [flush]);
 
-  const renameSaved = useRef(title);
   const commitTitle = async () => {
     const next = title.trim();
     if (!privy || !id || !next || next === renameSaved.current) return;
-    renameSaved.current = next;
-    await saveMindMap(privy, id, undefined, next);
+    const { error: err } = await saveMindMap(privy, id, undefined, next);
+    if (err) setError(err);
+    else renameSaved.current = next;
   };
-  useEffect(() => { renameSaved.current = title; /* eslint-disable-next-line */ }, [initial]);
 
   // The customer list loads on first focus of the picker, not with the board.
   const [listed, setListed] = useState(false);

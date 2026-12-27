@@ -13,7 +13,7 @@ import RecordTable from '@/components/crm/RecordTable';
 import RecordBoard from '@/components/crm/RecordBoard';
 import RecordCalendar from '@/components/crm/RecordCalendar';
 import RecordCardGrid from '@/components/crm/RecordCardGrid';
-import { boardFields, calendarField, type ViewKind } from '@/lib/crm/views';
+import { boardFields, calendarField, dueField, type ViewKind } from '@/lib/crm/views';
 import RecordForm from '@/components/crm/RecordForm';
 import RecordDetail from '@/components/crm/RecordDetail';
 import SanctionsPanel from '@/components/crm/SanctionsPanel';
@@ -324,7 +324,7 @@ export default function ObjectPage() {
             onOpen={(r) => (slug === 'projects' ? router.push(`/projects/${r.id}`) : setDetail(r))}
             onChanged={reload} />
         ) : activeView === 'cards' ? (
-          <RecordCardGrid object={object} rows={filtered} dateKey={calField?.key} privy={live ? privy : null}
+          <RecordCardGrid object={object} rows={filtered} dateKey={dueField(object)?.key} privy={live ? privy : null}
             onOpen={(r) => (slug === 'projects' ? router.push(`/projects/${r.id}`) : setDetail(r))}
             onChanged={reload} />
         ) : activeView === 'calendar' && calField ? (
