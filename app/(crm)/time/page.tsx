@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useLiveRefresh } from '@/lib/crm/live';
 import { usePrivy } from '@privy-io/react-auth';
 import { ChevronLeft, ChevronRight, DollarSign, Loader2, Pencil, Play, Plus, Square, Trash2 } from 'lucide-react';
 import AppLoading from '@/components/ui/AppLoading';
@@ -56,6 +57,7 @@ export default function TimesheetPage() {
 
   useEffect(() => { if (privy) getWorkspace(privy).then((w) => w?.id ? setWs(w.id) : setError('No workspace found.')); }, [privy]);
   useEffect(() => { reload(); }, [reload]);
+  useLiveRefresh(['time'], reload);
   useEffect(() => { if (privy && ws) loadPickers(privy, ws).then(setPick); }, [privy, ws]);
 
   if (!ready) return <AppLoading />;

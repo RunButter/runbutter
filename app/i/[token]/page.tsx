@@ -19,7 +19,7 @@ import type { ChartKind } from '@/lib/insights/spec';
  */
 interface Snapshot {
   title: string;
-  data: { buckets: Bucket[]; total: number; chart: ChartKind; currency?: boolean; query?: string };
+  data: { buckets: Bucket[]; total: number; chart: ChartKind; currency?: boolean | string; query?: string };
   created_at: string;
   brand?: { name?: string; logo_url?: string | null; accent?: string | null } | null;
 }
@@ -75,7 +75,7 @@ export default function PublicInsight() {
             <InsightChart
               buckets={Array.isArray(d.buckets) ? d.buckets : []}
               kind={(d.chart || 'bar') as ChartKind}
-              currency={!!d.currency}
+              currency={d.currency || false}
               total={Number(d.total) || 0}
             />
           </div>

@@ -143,6 +143,8 @@ export async function runAgent(ctx: ToolCtx, agent: AgentDef, provider: AIProvid
   const system =
     `You are "${agent.name}"${agent.role ? `, a ${agent.role}` : ''}, an AI agent operating inside RunButter, a business workspace.\n` +
     `${agent.instructions || ''}\n\n` +
+    // Without it "overdue", "next week" and "this month" are guesses from training data.
+    `Today is ${ctx.today || new Date().toISOString().slice(0, 10)} (${new Date(`${ctx.today || new Date().toISOString().slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })}). ` +
     `Work through the user's task using the provided tools. Object types: ${Object.keys(OBJECTS).join(', ')}. ` +
     `Call list_objects first if unsure of fields. When done, reply with a short plain-text summary of what you found or did.` +
     // Two rules every agent gets, adapted from anthropics/knowledge-work-plugins'
@@ -161,8 +163,8 @@ export async function runAgent(ctx: ToolCtx, agent: AgentDef, provider: AIProvid
     // its writes execute; without this it reports "I created a Vehicles object"
     // about a proposal nobody has approved yet, which is a lie the transcript
     // then carries.
-    (allowed.includes('propose_object') || allowed.includes('propose_agent')
-      ? ` One exception in both modes: propose_object and propose_agent NEVER create anything. They return a plan a person approves. Say you proposed it, never that you created it.`
+    (allowed.some(isAlwaysProposed)
+      ? ` One exception in both modes: propose_object, propose_agent and any tool described as ALWAYS a proposal NEVER do the thing. They return a plan a person approves. Say you proposed it, never that you created it.`
       : '') +
     skillBlock(skills);
 

@@ -260,12 +260,6 @@ export interface NavTab { label: string; href: string }
 export const NAV = [
   { group: 'Workspace', pinned: true, items: [
     { slug: 'home', label: 'Home', icon: 'LayoutDashboard', href: '/home' },
-    // The Copilot as a page: a greeting, one box, starters and recent
-    // conversations. Sending hands off to the dock, which runs every turn.
-    { slug: 'ask', label: 'Ask AI', icon: 'MessageSquareText', href: '/ask' },
-    // Any question about any record type, as a chart. Workspace rather than
-    // Finance because it reads every object, custom ones included.
-    { slug: 'insights', label: 'Insights', icon: 'BarChart3', href: '/insights' },
     { slug: 'docs', label: 'Docs', icon: 'FileText', href: '/docs' },
     // Whiteboards (0140, was "Maps" under Tools): sticky notes, frames and board
     // templates — a QBR, a renewal, a stakeholder map. A place to work, so it

@@ -188,9 +188,9 @@ instructions: **[docs/install.md](docs/install.md)**.
 <td width="50%" valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/insights-dark.webp" />
-  <img src="docs/images/readme/insights-light.webp" alt="Insights: a question turned into a chart of revenue by client" />
+  <img src="docs/images/readme/insights-light.webp" alt="A chart of revenue by client in the chart builder" />
 </picture>
-<b>Ask a question, get a chart.</b> The AI fills in the query — every part of it a dropdown you can change, so it works with no AI key too. It never sees a record.
+<b>Ask a question, get a chart.</b> Ask the Copilot and it draws the chart in the conversation. Open it to change any part, or share it as a link. The chart builder works with no AI key too.
 </td>
 </tr>
 <tr><td colspan="2"><h3>Marketing</h3></td></tr>

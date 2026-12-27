@@ -14,6 +14,11 @@ import { TRIGGER_OBJECTS, CREATABLE, describeTrigger } from '@/lib/automations/v
 import { sheetValues } from '@/lib/sheets/calc-server';
 // run.ts imports nothing but its own types, so it is safe in a server module.
 import { runSpec } from '@/lib/insights/run';
+import { normalizeSpec, schemaFor, specToQuery, isNumeric, FILTER_OPS, INTERVALS, type SchemaField } from '@/lib/insights/spec';
+import { OBJECTS as REGISTRY } from '@/lib/crm/registry';
+import { BOARD_TEMPLATES, boardTitle, personalise, templateByKey, STICKY_COLORS } from '@/lib/whiteboards/templates';
+import { applyEdits, boardFrom, cleanSections, outline } from '@/lib/whiteboards/edit';
+import { forecast, DEFAULT_SCENARIO } from '@/lib/finance/forecast';
 import { validateIban } from '@/lib/finance/iban';
 import { parseReceiptText, suggestCategory } from '@/lib/finance/receipt-parse';
 import { isSafeOutboundUrl } from '@/lib/security/http';
@@ -43,6 +48,8 @@ export interface ToolCtx {
   agentId?: string | null; agentName?: string; runId?: string | null;
   /** 0 for a person's run or the Copilot; 1 inside an agent another agent started. */
   depth?: number;
+  /** The person's own calendar day, YYYY-MM-DD; the server's UTC day when absent. */
+  today?: string;
 }
 
 /**
@@ -90,10 +97,14 @@ const OBJECT_ARG = "The record type. Call list_objects first — the set is per 
 
 // JSON-schema tool defs (shared by MCP tools/list and the agent tool-calling loop).
 export const TOOLS = [
+  { name: 'list_whiteboards', description: 'Whiteboards (Workspace → Whiteboards): title, linked customer, how many items, when it changed.', inputSchema: { type: 'object', properties: {} } },
+  { name: 'get_whiteboard', description: 'Read one whiteboard as sections and the sticky notes in them, with the ids edit_whiteboard needs.', inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } },
+  { name: 'create_whiteboard', description: `Create a whiteboard: sections (frames) holding sticky notes. The layout is done for you. Give \`sections\` with REAL content from the workspace whenever you can — look the records up first — and keep each note under about 80 characters. Or start from a \`template\` (${BOARD_TEMPLATES.map((t) => `${t.key}: ${t.name}`).join('; ')}), whose notes are prompts for a person to fill in. \`arrows\` joins the sections left to right, for a process. \`company_id\` links it to a customer.`, inputSchema: { type: 'object', properties: { title: { type: 'string' }, company_id: { type: 'string' }, template: { type: 'string', enum: BOARD_TEMPLATES.map((t) => t.key) }, sections: { type: 'array', items: { type: 'object', properties: { label: { type: 'string' }, color: { type: 'string', enum: [...STICKY_COLORS] }, notes: { type: 'array', items: { type: 'string' } } }, required: ['label', 'notes'] } }, arrows: { type: 'boolean' } } } },
+  { name: 'edit_whiteboard', description: 'Change a whiteboard. Read it with get_whiteboard first. Add notes to a section (by its label), change or move a note by id, remove items by id, add whole sections, rename it, or link it to a customer. Only what you name changes.', inputSchema: { type: 'object', properties: { id: { type: 'string' }, title: { type: 'string' }, company_id: { type: 'string' }, add_notes: { type: 'array', items: { type: 'object', properties: { section: { type: 'string' }, text: { type: 'string' }, color: { type: 'string', enum: [...STICKY_COLORS] } }, required: ['text'] } }, edit_notes: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, text: { type: 'string' }, color: { type: 'string', enum: [...STICKY_COLORS] }, section: { type: 'string', description: 'Move it to this section' } }, required: ['id'] } }, remove: { type: 'array', items: { type: 'string' } }, add_sections: { type: 'array', items: { type: 'object', properties: { label: { type: 'string' }, color: { type: 'string', enum: [...STICKY_COLORS] }, notes: { type: 'array', items: { type: 'string' } } }, required: ['label', 'notes'] } } }, required: ['id'] } },
   { name: 'list_objects', description: 'List the record types available in this RunButter workspace and their fields.', inputSchema: { type: 'object', properties: {} } },
   { name: 'list_records', description: 'List records of an object type (most recent first).', inputSchema: { type: 'object', properties: { object: { type: 'string', description: OBJECT_ARG } }, required: ['object'] } },
   { name: 'search_records', description: 'Search records of an object type by a text query (matched across all fields).', inputSchema: { type: 'object', properties: { object: { type: 'string', description: OBJECT_ARG }, query: { type: 'string' } }, required: ['object', 'query'] } },
-  { name: 'chart_records', description: 'Answer a question as a CHART rather than prose. Counts or sums records of an object, grouped by one of its columns. Prefer this whenever the answer is a comparison, a total by category, or a trend — a chart is read at a glance and can be published as a link, which a paragraph of numbers cannot. Returns the finished buckets.', inputSchema: { type: 'object', properties: { object: { type: 'string', description: OBJECT_ARG }, group_by: { type: 'string', description: 'Column to group by, e.g. status or category. Omit for a single total.' }, aggregate: { type: 'string', enum: ['count', 'sum', 'avg', 'min', 'max'], description: 'Default count.' }, aggregate_field: { type: 'string', description: 'Numeric column to sum/average. Required unless aggregate is count.' }, chart: { type: 'string', enum: ['bar', 'line', 'pie', 'number'], description: 'Default bar, or number when not grouping.' }, title: { type: 'string' } }, required: ['object'] } },
+  { name: 'chart_records', description: 'Answer a question as a CHART. The person sees it drawn in the conversation, so do not repeat every number in text. Counts or sums records of an object, optionally filtered and grouped by one column. Prefer this whenever the answer is a comparison, a total by category, or a trend. Amounts in several currencies are never mixed: the result says which currency it covers and how many records it left out — tell the person. Returns the finished buckets and a link where they can edit or share the chart.', inputSchema: { type: 'object', properties: { object: { type: 'string', description: OBJECT_ARG }, filters: { type: 'array', description: 'All must match, e.g. [{"field":"status","op":"neq","value":"paid"}]. Dates are YYYY-MM-DD; in_last_days takes a number.', items: { type: 'object', properties: { field: { type: 'string' }, op: { type: 'string', enum: [...FILTER_OPS] }, value: { type: 'string' } }, required: ['field', 'op'] } }, group_by: { type: 'string', description: 'Column to group by, e.g. status, category or a date. Omit for a single total.' }, interval: { type: 'string', enum: [...INTERVALS], description: 'When grouping by a date. Default month.' }, aggregate: { type: 'string', enum: ['count', 'sum', 'avg', 'min', 'max'], description: 'Default count.' }, aggregate_field: { type: 'string', description: 'Numeric column to sum/average. Required unless aggregate is count.' }, chart: { type: 'string', enum: ['bar', 'line', 'pie', 'number'], description: 'Default bar, line over time, number when not grouping.' }, title: { type: 'string' } }, required: ['object'] } },
   { name: 'get_record', description: 'Fetch one record by id.', inputSchema: { type: 'object', properties: { object: { type: 'string', description: OBJECT_ARG }, id: { type: 'string' } }, required: ['object', 'id'] } },
   { name: 'create_record', description: 'Create a record. `data` uses the object\'s fields (see list_objects).', inputSchema: { type: 'object', properties: { object: { type: 'string', description: OBJECT_ARG }, data: { type: 'object' } }, required: ['object', 'data'] } },
   { name: 'update_record', description: 'Update fields on an existing record.', inputSchema: { type: 'object', properties: { object: { type: 'string', description: OBJECT_ARG }, id: { type: 'string' }, data: { type: 'object' } }, required: ['object', 'id', 'data'] } },
@@ -170,6 +181,8 @@ export const TOOLS = [
   // an agent can answer "how much are we owed", "is this vendor sanctioned",
   // "who applied for the CFO role" without a bespoke integration.
   { name: 'get_finance_summary', description: 'Money in/out right now: revenue, outstanding (owed to you), payable (you owe), expenses, invoice counts.', inputSchema: { type: 'object', properties: {} } },
+  { name: 'get_finance_kpis', description: 'The Finance → KPIs screen: cash, receivable, payable, working capital, revenue, costs, margin, how long clients take to pay (DSO), overdue invoices by age, top clients, where the money goes and cost per lead, over `months` (default 12, max 36). A null means there is nothing to measure it from yet, never zero. `unconverted` counts amounts left out for want of an exchange rate.', inputSchema: { type: 'object', properties: { months: { type: 'number' } } } },
+  { name: 'get_cash_forecast', description: 'The Finance → Forecast screen: cash month by month from invoices and bills already raised plus measured run rates. Pass assumptions to answer "what if": growth_pct (per month), cost_change_pct, hires + hire_cost (per month each, from month hire_from), collection_shift_days (negative = paid sooner), lose_top_client, one_off (signed) in month one_off_month. Always tell the person the assumptions and the notes: this is a projection, not a fact. Saves nothing.', inputSchema: { type: 'object', properties: { months: { type: 'number', description: 'Default 12, max 36' }, growth_pct: { type: 'number' }, cost_change_pct: { type: 'number' }, hires: { type: 'number' }, hire_cost: { type: 'number' }, hire_from: { type: 'number' }, collection_shift_days: { type: 'number' }, lose_top_client: { type: 'boolean' }, one_off: { type: 'number' }, one_off_month: { type: 'number' } } } },
   { name: 'get_finance_trends', description: 'Monthly revenue/expense series and category breakdown for charting or analysis.', inputSchema: { type: 'object', properties: {} } },
   { name: 'get_ledger', description: 'Bank transaction ledger with running balance and reconciliation state.', inputSchema: { type: 'object', properties: {} } },
 
@@ -269,7 +282,8 @@ export const TOOLS = [
   { name: 'list_bookings', description: "Meetings people booked through the workspace's booking pages (Calendar → Booking pages): who, when, which page, their company, phone and notes, and whether it was cancelled. `days` looks ahead (default 14, max 90); `past_days` also includes recent ones (default 0). Read-only: booking or cancelling emails the person, so it stays a button.", inputSchema: { type: 'object', properties: { days: { type: 'number' }, past_days: { type: 'number' } } } },
   { name: 'list_time_entries', description: "Timesheet entries (HR → Time & leave) between two dates: who, day, minutes, description, project, client, billable, rate, and whether it is already on an invoice. `from`/`to` are YYYY-MM-DD (default: the last 7 days). `everyone: true` reads the whole team's — owners/admins only.", inputSchema: { type: 'object', properties: { from: { type: 'string' }, to: { type: 'string' }, everyone: { type: 'boolean' } } } },
   { name: 'log_time', description: "Log time on the caller's timesheet. `minutes` (or `hours`), `day` YYYY-MM-DD (default today), `description`; optional `project_id` and `company_id` (ids from list_records projects/companies), `billable`, `rate` per hour. Billable time with a client is what Reports turns into an invoice — a person presses that button.", inputSchema: { type: 'object', properties: { day: { type: 'string' }, minutes: { type: 'number' }, hours: { type: 'number' }, description: { type: 'string' }, project_id: { type: 'string' }, company_id: { type: 'string' }, billable: { type: 'boolean' }, rate: { type: 'number' } }, required: ['description'] } },
-  { name: 'list_time_off', description: "Time off for a year: who is off and when (the type of someone else's leave is visible only to owners/admins — never guess it), the caller's own balances per leave type, public holidays, and for owners/admins the requests waiting for approval. Asking for time off is a person's button on /time/off.", inputSchema: { type: 'object', properties: { year: { type: 'number' } } } },
+  { name: 'list_time_off', description: "Time off for a year: who is off and when (the type of someone else's leave is visible only to owners/admins — never guess it), the caller's own balances per leave type, public holidays, and for owners/admins the requests waiting for approval. Use request_time_off to ask for the caller's own time off.", inputSchema: { type: 'object', properties: { year: { type: 'number' } } } },
+  { name: 'request_time_off', description: "Ask for time off for the person you are talking to — never for somebody else. ALWAYS a proposal: a person approves it here first, then it goes to the workspace's approvers (an owner's or admin's own request is approved at once). `type` is a leave type by name (see my_balances in list_time_off); dates are YYYY-MM-DD, `end_date` defaults to the start. If they did not say which days or which type, ask.", inputSchema: { type: 'object', properties: { type: { type: 'string' }, start_date: { type: 'string' }, end_date: { type: 'string' }, half_start: { type: 'boolean', description: 'Only the afternoon of the first day' }, half_end: { type: 'boolean', description: 'Only the morning of the last day' }, note: { type: 'string' } }, required: ['type', 'start_date'] } },
   { name: 'survey_results', description: "Customer surveys (Support → Surveys): every NPS/CSAT survey with its score and answer counts, or with `survey_id` one survey's answers — score, who (person and company), and their comment. Use it for 'what is our NPS', 'who are our detractors', 'what do unhappy customers say'. Read-only: sending a survey emails customers, so it is a person's button.", inputSchema: { type: 'object', properties: { survey_id: { type: 'string' }, only: { type: 'string', enum: ['detractor', 'passive', 'promoter'] } } } },
   { name: 'list_interviews', description: 'Scheduled interviews with candidates. Scheduling one sends a calendar invite and an email, so it stays on the Interviews screen.', inputSchema: { type: 'object', properties: {} } },
   { name: 'list_forms', description: 'Public forms that collect submissions into the workspace.', inputSchema: { type: 'object', properties: {} } },
@@ -340,6 +354,22 @@ function nextDocNumber(existing: (string | null | undefined)[], prefix: string):
   return best ? best.head + String(best.n + 1).padStart(best.width, '0') : `${prefix}-0001`;
 }
 
+/**
+ * Is this a record type THIS workspace has — built in, or one it made (0087)?
+ *
+ * The check used to be the built-in list alone, which refused every custom
+ * object (Leads, Vehicles…) that list_objects had just offered. It cannot simply
+ * go: `list_records` answers [] for a type that does not exist, and a model that
+ * misspells one would report "you have none".
+ */
+async function assertObject(ctx: ToolCtx, object: unknown): Promise<void> {
+  if (typeof object === 'string' && OBJECTS[object]) return;
+  const custom = await rpc(ctx, 'get_custom_objects', { p_privy: ctx.privy, p_workspace: ctx.workspace });
+  const slugs = (Array.isArray(custom) ? custom : []).map((o: any) => o.slug);
+  if (slugs.includes(object)) return;
+  throw new Error(`Unknown object "${object ?? ''}". Use one of: ${[...Object.keys(OBJECTS), ...slugs].join(', ')}`);
+}
+
 async function listRows(ctx: ToolCtx, object: string): Promise<any[]> {
   const { data, error } = await ctx.admin.rpc('list_records', { p_privy: ctx.privy, p_workspace: ctx.workspace, p_object: rpcObject(object) });
   if (error) throw new Error(error.message);
@@ -369,9 +399,7 @@ export async function callTool(ctx: ToolCtx, name: string, args: any): Promise<a
   // Only the CRUD tools take an `object`; the rest are validated individually.
   const CRUD = ['list_records', 'search_records', 'get_record', 'create_record', 'update_record'];
   const object = args?.object as string;
-  if (CRUD.includes(name) && !OBJECTS[object]) {
-    throw new Error(`Unknown object "${object}". Use one of: ${Object.keys(OBJECTS).join(', ')}`);
-  }
+  if (CRUD.includes(name)) await assertObject(ctx, object);
   switch (name) {
     case 'create_deal': {
       // The pipeline is resolved here rather than asked of the model: there is
@@ -699,39 +727,90 @@ export async function callTool(ctx: ToolCtx, name: string, args: any): Promise<a
      */
     case 'chart_records': {
       const rows = await listRows(ctx, object);
-      const present = new Set<string>();
-      for (const r of rows.slice(0, 50)) for (const k of Object.keys(r || {})) present.add(k);
+      const declared: SchemaField[] = [];
+      if (REGISTRY[object as keyof typeof REGISTRY]) declared.push(...(REGISTRY as any)[object].fields.map((f: any) => ({ key: f.key, label: f.label, type: f.type })));
+      else {
+        const { data } = await ctx.admin.rpc('get_custom_objects', { p_privy: ctx.privy, p_workspace: ctx.workspace });
+        const o = (Array.isArray(data) ? data : []).find((x: any) => x.slug === object);
+        declared.push(...(o?.fields || []).map((f: any) => ({ key: f.key, label: f.label, type: f.type })));
+      }
+      const schema = schemaFor(object, object, declared, rows);
+      const type = new Map(schema.fields.map((f) => [f.key, f.type]));
+      const columns = schema.fields.map((f) => `${f.key} (${f.type})`).join(', ');
 
       const groupBy = args?.group_by ? String(args.group_by) : null;
-      if (groupBy && !present.has(groupBy)) {
-        throw new Error(`No column "${groupBy}" on ${object}. Available: ${[...present].join(', ')}`);
-      }
+      if (groupBy && !type.has(groupBy)) throw new Error(`No column "${groupBy}" on ${object}. Available: ${columns}`);
       const fn = ['count', 'sum', 'avg', 'min', 'max'].includes(String(args?.aggregate)) ? String(args.aggregate) : 'count';
       const field = args?.aggregate_field ? String(args.aggregate_field) : null;
-      if (fn !== 'count' && (!field || !present.has(field))) {
-        throw new Error(`"${fn}" needs a numeric column on ${object}. Available: ${[...present].join(', ')}`);
+      if (fn !== 'count' && (!field || !isNumeric(type.get(field)))) {
+        throw new Error(`"${fn}" needs a numeric column on ${object}. Available: ${columns}`);
+      }
+      const asked = Array.isArray(args?.filters) ? args.filters : [];
+      const spec = normalizeSpec({
+        object, filters: asked, groupBy, interval: args?.interval,
+        metric: { fn, field },
+        chart: args?.chart || (groupBy ? (type.get(groupBy) === 'date' ? 'line' : 'bar') : 'number'),
+        title: String(args?.title || '').slice(0, 120) || object,
+      }, schema)!;
+      // normalizeSpec drops a filter it cannot run. Dropping it HERE would answer a
+      // different question and look right, so the model is told instead.
+      if (spec.filters.length !== asked.length) {
+        throw new Error(`A filter names a column or comparison ${object} does not have. Available: ${columns}. Comparisons like gt or before need a number or a date.`);
       }
 
-      const spec = {
-        object, filters: [], groupBy,
-        metric: { fn, field: fn === 'count' ? null : field },
-        chart: ['bar', 'line', 'pie', 'number'].includes(String(args?.chart)) ? String(args.chart) : (groupBy ? 'bar' : 'number'),
-        sort: 'value_desc', limit: 12,
-        title: String(args?.title || '').slice(0, 120) || object,
-      } as any;
-
-      const out = runSpec(spec, rows);
+      const money = !!field && type.get(field) === 'currency';
+      const out = runSpec(spec, rows, { money });
       return {
-        title: spec.title,
-        chart: spec.chart,
-        grouped_by: groupBy,
+        title: spec.title, chart: spec.chart, grouped_by: groupBy,
         measure: fn === 'count' ? 'count' : `${fn} of ${field}`,
-        total: out.total,
-        buckets: out.buckets,
-        matched: out.rows.length,
-        truncated: out.truncated,
+        ...(money ? { money: true, currency: out.currency } : {}),
+        total: out.total, buckets: out.buckets, matched: out.rows.length, truncated: out.truncated,
+        ...(out.otherCurrency ? { left_out: `${out.otherCurrency} record${out.otherCurrency === 1 ? '' : 's'} in other currencies not included` } : {}),
+        link: `/insights?${specToQuery(spec)}`,
       };
     }
+
+    // ── Whiteboards (0140) ──────────────────────────────────────────────────
+    case 'list_whiteboards': {
+      const rows = await rpc(ctx, 'get_mind_maps', { p_privy: ctx.privy, p_workspace: ctx.workspace });
+      return (Array.isArray(rows) ? rows : []).slice(0, 100).map((m: any) => ({
+        id: m.id, title: m.title, customer: m.organization_name ?? null, items: m.node_count, updated_at: m.updated_at, link: `/maps/${m.id}`,
+      }));
+    }
+    case 'get_whiteboard': {
+      const m = await rpc(ctx, 'get_mind_map', { p_privy: ctx.privy, p_id: String(args?.id || '') });
+      if (!m) return { error: 'No whiteboard with that id. Call list_whiteboards.' };
+      return { id: m.id, title: m.title, customer: m.organization_name ?? null, ...outline(m.graph), link: `/maps/${m.id}` };
+    }
+    case 'create_whiteboard': {
+      const org = args?.company_id ? String(args.company_id) : null;
+      let company: string | null = null;
+      if (org) {
+        const { data } = await ctx.admin.rpc('get_record', { p_privy: ctx.privy, p_object: 'organizations', p_id: org });
+        if (!data) throw new Error('No company with that id. Find it with search_records(companies).');
+        company = data.name ?? null;
+      }
+      const sections = cleanSections(args?.sections);
+      const t = args?.template ? templateByKey(String(args.template)) : undefined;
+      if (!sections.length && !t) throw new Error('Give sections with notes, or a template.');
+      const title = String(args?.title || '').trim().slice(0, 120) || (t ? boardTitle(t, company) : 'Untitled board');
+      const graph = sections.length ? boardFrom(title, sections, !!args?.arrows) : personalise(t!.build(), company);
+      const id = await rpc(ctx, 'create_whiteboard', { p_privy: ctx.privy, p_workspace: ctx.workspace, p_title: title, p_graph: graph, p_organization: org });
+      return { id, title, customer: company, link: `/maps/${id}` };
+    }
+    case 'edit_whiteboard': {
+      const id = String(args?.id || '');
+      const m = await rpc(ctx, 'get_mind_map', { p_privy: ctx.privy, p_id: id });
+      if (!m) return { error: 'No whiteboard with that id. Call list_whiteboards.' };
+      const drawn = ['add_notes', 'edit_notes', 'remove', 'add_sections'].some((k) => Array.isArray(args?.[k]) && args[k].length);
+      const title = args?.title ? String(args.title).trim().slice(0, 120) : null;
+      if (!drawn && !title && !args?.company_id) throw new Error('Nothing to change.');
+      const graph = drawn ? applyEdits({ nodes: m.graph?.nodes ?? [], edges: m.graph?.edges ?? [] }, args) : null;
+      if (drawn || title) await rpc(ctx, 'save_mind_map', { p_privy: ctx.privy, p_id: id, p_graph: graph, p_title: title });
+      if (args?.company_id) await rpc(ctx, 'set_mind_map_company', { p_privy: ctx.privy, p_id: id, p_organization: String(args.company_id) });
+      return { id, title: title ?? m.title, saved: true, link: `/maps/${id}` };
+    }
+
     case 'get_record': {
       const { data, error } = await ctx.admin.rpc('get_record', { p_privy: ctx.privy, p_object: rpcObject(object), p_id: args.id });
       if (error) throw new Error(error.message);
@@ -756,6 +835,31 @@ export async function callTool(ctx: ToolCtx, name: string, args: any): Promise<a
       return rpc(ctx, 'get_finance_summary', { p_privy: ctx.privy, p_workspace: ctx.workspace });
     case 'get_finance_trends':
       return rpc(ctx, 'get_finance_analytics', { p_privy: ctx.privy, p_workspace: ctx.workspace });
+    case 'get_finance_kpis': {
+      const months = Math.min(36, Math.max(1, Math.round(Number(args?.months) || 12)));
+      return { months, ...(await rpc(ctx, 'get_finance_kpis', { p_privy: ctx.privy, p_workspace: ctx.workspace, p_months: months })), link: '/finance/kpis' };
+    }
+    case 'get_cash_forecast': {
+      const basis = await rpc(ctx, 'get_cash_forecast_basis', { p_privy: ctx.privy, p_workspace: ctx.workspace, p_months: 6 });
+      if (!basis) return { error: 'Nothing to forecast yet: add a bank account and a few invoices or expenses.' };
+      const n = (v: any, fallback: number) => (v === undefined || v === null || !Number.isFinite(Number(v)) ? fallback : Number(v));
+      const s = {
+        ...DEFAULT_SCENARIO,
+        horizon: Math.min(36, Math.max(1, Math.round(n(args?.months, 12)))),
+        growthPct: n(args?.growth_pct, 0), costChangePct: n(args?.cost_change_pct, 0),
+        hires: Math.max(0, n(args?.hires, 0)), hireCost: n(args?.hire_cost, DEFAULT_SCENARIO.hireCost), hireFrom: n(args?.hire_from, 1),
+        collectionShiftDays: n(args?.collection_shift_days, 0), loseTopClient: !!args?.lose_top_client,
+        oneOff: n(args?.one_off, 0), oneOffMonth: n(args?.one_off_month, 1),
+      };
+      const f = forecast(basis, s);
+      const r = Math.round;
+      return {
+        currency: basis.currency ?? null, cash_now: r(Number(basis.cash || 0)), assumptions: s,
+        months: f.months.map((m) => ({ month: m.month, in: r(m.invoiced + m.recurring), out: r(m.bills + m.fixedCosts + m.variableCosts + m.payroll), one_off: r(m.oneOff), cash_at_end: r(m.close) })),
+        cash_runs_out: f.goesNegative, notes: f.notes, ...(basis.unconverted ? { unconverted: basis.unconverted } : {}),
+        link: '/finance/forecast',
+      };
+    }
     case 'get_ledger':
       return rpc(ctx, 'get_transactions_ledger', { p_privy: ctx.privy, p_workspace: ctx.workspace });
 
@@ -1394,6 +1498,28 @@ export async function callTool(ctx: ToolCtx, name: string, args: any): Promise<a
       return { proposal, ...(dropped.length ? { warnings: [`Ignored: ${dropped.join(', ')}`] } : {}), note: 'Not changed. A person approves.' };
     }
 
+    case 'request_time_off': {
+      const iso = (v: any) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) ? v : null);
+      const start = iso(args?.start_date), end = iso(args?.end_date) ?? start;
+      if (!start || !end) throw new Error('Dates must be YYYY-MM-DD.');
+      if (end < start) throw new Error('The end date is before the start.');
+      const d = await rpc(ctx, 'get_time_off', { p_privy: ctx.privy, p_workspace: ctx.workspace, p_year: Number(start.slice(0, 4)) });
+      const types = (d?.types || []).filter((t: any) => !t.archived);
+      const want = String(args?.type || '').trim().toLowerCase();
+      const type = types.find((t: any) => t.id === args?.type || t.name.toLowerCase() === want)
+        ?? (types.filter((t: any) => want && t.name.toLowerCase().includes(want)).length === 1 ? types.find((t: any) => t.name.toLowerCase().includes(want)) : null);
+      if (!type) throw new Error(`Pick a type of leave: ${types.map((t: any) => t.name).join(', ')}.`);
+      const half_start = !!args?.half_start, half_end = !!args?.half_end;
+      const days = Number(await rpc(ctx, 'leave_working_days', { p_workspace: ctx.workspace, p_start: start, p_end: end, p_half_start: half_start, p_half_end: half_end }));
+      if (!(days > 0)) throw new Error('Those dates have no working days in them.');
+      const clash = (d?.mine || []).find((r: any) => ['pending', 'approved'].includes(r.status) && r.start_date <= end && r.end_date >= start);
+      if (clash) throw new Error(`They already have time off from ${clash.start_date} to ${clash.end_date}.`);
+      return {
+        proposal: { type_id: type.id, type: type.name, start_date: start, end_date: end, half_start, half_end, days, note: String(args?.note || '').slice(0, 1000) },
+        note: 'Not sent. A person approves it first; then it goes to the approvers.',
+      };
+    }
+
     case 'propose_automation': {
       // Validated against the same vocabulary the editor offers and the
       // dispatcher reads (lib/automations/vocab.ts), so an approved card is an
@@ -1604,6 +1730,14 @@ export async function applyProposal(ctx: ToolCtx, name: string, p: any): Promise
       if (p.branding && Object.keys(p.branding).length) { await rpc(ctx, 'save_workspace_branding', { p_privy: ctx.privy, p_workspace: ctx.workspace, p_data: p.branding }); done.push('branding'); }
       if (Array.isArray(p.hidden_modules)) { await rpc(ctx, 'set_workspace_nav', { p_privy: ctx.privy, p_workspace: ctx.workspace, p_hidden: p.hidden_modules }); done.push('modules'); }
       return { updated: done };
+    }
+    case 'request_time_off': {
+      const { requestLeave } = await import('@/lib/time/leave-request');
+      const { type_id, start_date, end_date, half_start, half_end, note } = p;
+      const { explainTime } = await import('@/lib/time/messages');
+      const r = await requestLeave(ctx.admin, ctx.privy, ctx.workspace, { type_id, start_date, end_date, half_start, half_end, note })
+        .catch((e: any) => { throw new Error(explainTime(e?.message || 'Could not send the request.')); });
+      return { requested: true, status: r.status, days: r.days, link: '/time/off' };
     }
     case 'propose_automation': {
       const id = await rpc(ctx, 'save_automation', { p_privy: ctx.privy, p_workspace: ctx.workspace, p_id: null, p_data: p });

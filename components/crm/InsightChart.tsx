@@ -17,8 +17,10 @@ import { money } from '@/lib/money';
  * different security story (see the snapshot rule for public sharing).
  */
 
-const fmt = (n: number, currency: boolean) => {
-  if (currency) return money(n, undefined, { compact: Math.abs(n) >= 1000 });
+/** `true` = the workspace's own currency; a code = that one. */
+type Cur = boolean | string;
+const fmt = (n: number, currency: Cur) => {
+  if (currency) return money(n, typeof currency === 'string' ? currency : undefined, { compact: Math.abs(n) >= 1000 });
   const abs = Math.abs(n);
   const s = abs >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M`
     : abs >= 1000 ? `${(n / 1000).toFixed(abs >= 10_000 ? 0 : 1)}k`
@@ -29,7 +31,7 @@ const fmt = (n: number, currency: boolean) => {
 const ACCENT = 'hsl(var(--chart-1))';
 
 export default function InsightChart({ buckets, kind, currency = false, total }: {
-  buckets: Bucket[]; kind: ChartKind; currency?: boolean; total: number;
+  buckets: Bucket[]; kind: ChartKind; currency?: Cur; total: number;
 }) {
   if (kind === 'number' || buckets.length <= 1) {
     const n = buckets[0]?.n;
@@ -51,7 +53,7 @@ export default function InsightChart({ buckets, kind, currency = false, total }:
 }
 
 /** Horizontal bars: labels are words, and words are readable along an axis. */
-function Bars({ buckets, currency }: { buckets: Bucket[]; currency: boolean }) {
+function Bars({ buckets, currency }: { buckets: Bucket[]; currency: Cur }) {
   const max = Math.max(1, ...buckets.map((b) => Math.abs(b.value)));
   return (
     <div className="flex flex-col gap-1.5 py-2">
@@ -73,7 +75,7 @@ function Bars({ buckets, currency }: { buckets: Bucket[]; currency: boolean }) {
   );
 }
 
-function Line({ buckets, currency }: { buckets: Bucket[]; currency: boolean }) {
+function Line({ buckets, currency }: { buckets: Bucket[]; currency: Cur }) {
   const W = 720, H = 220, padX = 36, padTop = 14, padBottom = 26;
   const plotW = W - padX * 2, plotH = H - padTop - padBottom;
   const max = Math.max(1, ...buckets.map((b) => b.value));
@@ -96,7 +98,7 @@ function Line({ buckets, currency }: { buckets: Bucket[]; currency: boolean }) {
         // Every label would collide on a dense series; show a readable subset.
         (buckets.length <= 8 || i % Math.ceil(buckets.length / 8) === 0) && (
           <text key={`l${b.label}`} x={x(i)} y={H - 8} textAnchor="middle"
-            fontSize="10" fill="hsl(var(--text-tertiary))">{b.label.slice(5)}</text>
+            fontSize="10" fill="hsl(var(--text-tertiary))">{/^\d{4}-\d{2}-\d{2}$/.test(b.label) ? b.label.slice(5) : b.label}</text>
         )
       ))}
       <text x={padX - 6} y={y(max) + 3} textAnchor="end" fontSize="10" fill="hsl(var(--text-tertiary))">
@@ -106,7 +108,7 @@ function Line({ buckets, currency }: { buckets: Bucket[]; currency: boolean }) {
   );
 }
 
-function Pie({ buckets, currency }: { buckets: Bucket[]; currency: boolean }) {
+function Pie({ buckets, currency }: { buckets: Bucket[]; currency: Cur }) {
   const total = buckets.reduce((a, b) => a + Math.abs(b.value), 0) || 1;
   const R = 70, C = 90;
   let angle = -Math.PI / 2;

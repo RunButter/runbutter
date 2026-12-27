@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useLiveRefresh } from '@/lib/crm/live';
 import { usePrivy } from '@privy-io/react-auth';
 import { FileInput, Loader2, Plus, X, Trash2, Copy, Check, ExternalLink, Inbox, GripVertical } from 'lucide-react';
 import { getWorkspace, type WorkspaceContext } from '@/lib/crm/data';
@@ -53,6 +54,7 @@ export default function FormsPage() {
     setLoading(false);
   }, [privy]);
   useEffect(() => { if (ready) load(); }, [ready, load]);
+  useLiveRefresh(['forms'], load);
 
   const edit = async (id?: string) => {
     if (!privy || !ws) return;

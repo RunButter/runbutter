@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLiveRefresh } from '@/lib/crm/live';
 import { usePrivy } from '@privy-io/react-auth';
 import { Check, Loader2, Plus, X } from 'lucide-react';
 import AppLoading from '@/components/ui/AppLoading';
@@ -47,6 +48,7 @@ export default function TimeOffPage() {
   }, [privy, ws, year]);
   useEffect(() => { if (privy) getWorkspace(privy).then((w) => w?.id ? setWs(w.id) : setError('No workspace found.')); }, [privy]);
   useEffect(() => { reload(); }, [reload]);
+  useLiveRefresh(['time-off'], reload);
 
   const holidays = useMemo(() => new Set((d?.holidays || []).map((h) => h.day)), [d]);
 

@@ -134,6 +134,7 @@ export async function POST(req: Request) {
   const ctx = {
     admin, workspace: workspaceId, privy: privyUserId,
     agentId: null, agentName: 'Copilot', runId: (runId as string) ?? null,
+    today: typeof b?.today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(b.today) ? b.today : undefined,
   };
   const onStep = runId
     ? async (step: any, replaceLast?: boolean) => {

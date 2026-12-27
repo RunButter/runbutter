@@ -12,6 +12,7 @@ import {
   loadMindMaps, createWhiteboard, deleteMindMap, type MindMapSummary,
 } from '@/lib/crm/mindmaps';
 import { BOARD_TEMPLATES, boardTitle, personalise, type BoardTemplate } from '@/lib/whiteboards/templates';
+import { useLiveRefresh } from '@/lib/crm/live';
 import { useDialog } from '@/components/ui/Dialog';
 import EmptyState from '@/components/ui/EmptyState';
 import AppLoading from '@/components/ui/AppLoading';
@@ -66,6 +67,7 @@ export default function WhiteboardsPage() {
     setLoading(false);
   }, [privy]);
   useEffect(() => { if (ready) load(); }, [ready, load]);
+  useLiveRefresh(['whiteboards'], load);
 
   // Companies only when the picker opens: most visits never link a board.
   useEffect(() => {

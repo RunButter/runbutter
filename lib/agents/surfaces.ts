@@ -38,10 +38,9 @@ interface SurfaceNote {
  */
 const NOTES: Record<string, SurfaceNote> = {
   docs: { what: 'documents, notes, to-do lists and sheets that calculate like Excel (=SUM, =VLOOKUP…); a document can be mail-merged into one copy per person or company from its header (a person does that)', tool: 'save_doc' },
-  maps: { what: 'whiteboards — sticky notes, frames and arrows on a canvas, with templates for a QBR, account plan, renewal, mutual action plan, pipeline review, stakeholder map and more; a board can be linked to one customer', tool: 'none — a person creates and edits boards on /maps' },
-  insights: { what: 'a chart built from a question over any record type', tool: 'chart_records' },
+  maps: { what: 'whiteboards — sticky notes in sections on a canvas, with templates for a QBR, account plan, renewal, mutual action plan, pipeline review, stakeholder map and more; a board can be linked to one customer', tool: 'create_whiteboard / edit_whiteboard' },
   calendar: { what: 'one calendar over invoices due, deals closing, meetings, interviews and posts; its Booking pages tab holds "book a meeting with me" links whose bookings land here', tool: 'list_bookings (read) — a booking page itself is made by a person on /calendar/booking' },
-  time: { what: 'timesheets (hours per person, project and client; billable hours become an invoice on the Reports tab) and time off (balances, requests, approvals, public holidays)', tool: 'list_time_entries / log_time / list_time_off — asking for or approving time off is a person\'s click on /time/off' },
+  time: { what: 'timesheets (hours per person, project and client; billable hours become an invoice on the Reports tab) and time off (balances, requests, approvals, public holidays)', tool: 'list_time_entries / log_time / list_time_off / request_time_off (their own, they approve it first) — approving other people\'s is a person\'s click on /time/off' },
   surveys: { what: 'NPS and CSAT customer surveys — scores, detractors and their comments; each answer is also a note on the person and company', tool: 'survey_results (read) — creating or sending a survey is a person\'s click' },
   inbox: { what: 'conversations from the chat widget on the company website', tool: 'list_conversations / get_conversation / reply_conversation' },
   files: { what: 'uploaded files, with their text extracted and searchable', tool: null },
@@ -53,7 +52,9 @@ const NOTES: Record<string, SurfaceNote> = {
   invoices: { what: 'invoices and bills, with line items', tool: 'save_document(kind: invoice)' },
   expenses: { what: 'expenses; receipts are scanned into them on the Scan receipts tab (/finance/receipts — a person uploads the photo)', tool: 'create_record(expenses); parse_invoice_text for pasted receipt text' },
   transactions: { what: 'the bank ledger', tool: 'create_record(transactions)' },
-  finance: { what: 'money in and out, summarised', tool: null },
+  finance: { what: 'money in and out, summarised', tool: 'get_finance_summary (read)' },
+  kpis: { what: 'receivables by age, how long clients take to pay, margin, top clients, cost mix', tool: 'get_finance_kpis (read)' },
+  forecast: { what: 'cash month by month, with what-if assumptions', tool: 'get_cash_forecast (read)' },
   'investor-update': {
     what: 'the monthly investor update, drafted from real figures. You CANNOT write it — link to /investor-update',
     tool: null,
@@ -123,6 +124,9 @@ export function surfaceMap(): string {
       : [line(it.label, it.href, it.slug)]);
     if (items.length) lines.push(`${group.group}:`, ...items);
   }
+  // Off the menu on purpose: a chart starts in this conversation, and its
+  // "Edit or share" link opens this screen.
+  lines.push('Charts:', '  Chart builder (/insights) — edit a chart or publish it as a link; draw one with chart_records');
   return lines.join('\n');
 }
 

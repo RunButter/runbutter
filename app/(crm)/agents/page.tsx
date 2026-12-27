@@ -61,6 +61,10 @@ function TemplateIcon({ name }: { name: string }) {
   );
 }
 
+/** What an approval could NOT do, in words, or '' when everything was applied. */
+const refused = (r: any): string => (r?.results || []).filter((x: any) => x?.result?.error)
+  .map((x: any) => `${describeCall(x.name, x.args)}: not applied. ${x.result.error}`).join('\n');
+
 function ago(iso?: string | null): string {
   if (!iso) return '';
   const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
@@ -299,7 +303,7 @@ function RunRow({ run, ws, privy, onChange, defaultOpen = false }: { run: AgentR
   const approve = async () => {
     if (!ws || !privy) return;
     setBusy(true);
-    try { await approveRun(privy, ws.id, run.id); onChange(); } catch (e: any) { notify(e.message); } finally { setBusy(false); }
+    try { const r: any = await approveRun(privy, ws.id, run.id); const bad = refused(r); if (bad) notify(bad); onChange(); } catch (e: any) { notify(e.message); } finally { setBusy(false); }
   };
   return (
     <div className="bg-surface">
@@ -776,7 +780,7 @@ function RunModal({ agent, ws, privy, onClose }: { agent: Agent; ws: string; pri
   };
   const approve = async () => {
     setBusy(true);
-    try { await approveRun(privy, ws, out.runId); setOut({ ...out, status: 'done', result: (out.result || '') + '\n\nApplied.' }); }
+    try { const r: any = await approveRun(privy, ws, out.runId); const bad = refused(r); if (bad) setErr(bad); setOut({ ...out, status: 'done', result: (out.result || '') + (bad ? '' : '\n\nApplied.') }); }
     catch (e: any) { setErr(e.message); } finally { setBusy(false); }
   };
 

@@ -59,7 +59,12 @@ export async function POST(req: Request) {
   const results = await executeProposed(ctx, proposed);
 
   const steps = [...(Array.isArray(run.steps) ? run.steps : []), { type: 'approved', results }];
-  const summary = `Applied ${results.length} approved change(s).`;
+  // A change that was refused is NOT applied, and saying so is the whole point of
+  // an approval: "Applied 3" over two successes sends somebody away believing it.
+  const failed = results.filter((r: any) => r?.result?.error);
+  const done = results.length - failed.length;
+  const summary = [done ? `Applied ${done} approved change${done === 1 ? '' : 's'}.` : '',
+    ...failed.map((r: any) => `Not applied (${String(r.name).replace(/_/g, ' ')}): ${r.result.error}`)].filter(Boolean).join('\n');
   await admin.rpc('finish_agent_run', {
     p_id: runId, p_status: 'done', p_steps: steps, p_proposed: [], p_result: `${run.result}\n\n${summary}`.trim(),
   });

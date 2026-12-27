@@ -36,6 +36,10 @@ export interface InsightResult {
   /** The single figure, for a `number` chart or a headline above a bar chart. */
   total: number;
   truncated: boolean;
+  /** The currency the amounts are in, or null when the rows do not say (= the workspace's own). */
+  currency: string | null;
+  /** Matching rows left out because they are in another currency. */
+  otherCurrency: number;
 }
 
 const EMPTY_LABEL = 'No value';
@@ -102,21 +106,61 @@ function aggregate(rows: any[], spec: InsightSpec): number {
   }
 }
 
-export function runSpec(spec: InsightSpec, allRows: any[]): InsightResult {
-  const rows = allRows.filter((r) => spec.filters.every((f) => matches(r, f)));
+/**
+ * Amounts in different currencies are never added together: 100 EUR + 100 PLN is
+ * not 200 of anything. Converting needs the rate on each row's date, which lives
+ * in SQL, so a chart of money covers the currency most rows use and SAYS how
+ * many it left out. `money` is whether the measured column is an amount.
+ */
+function oneCurrency(rows: any[]): { rows: any[]; currency: string | null; other: number } {
+  const by = new Map<string, number>();
+  for (const r of rows) { const c = String(r.currency || '').toUpperCase(); by.set(c, (by.get(c) || 0) + 1); }
+  if (by.size <= 1) return { rows, currency: [...by.keys()][0] || null, other: 0 };
+  const [main] = [...by.entries()].sort((a, b) => b[1] - a[1])[0];
+  const kept = rows.filter((r) => String(r.currency || '').toUpperCase() === main);
+  return { rows: kept, currency: main || null, other: rows.length - kept.length };
+}
+
+/** 2026-08, 2026-10 → 2026-08, 2026-09, 2026-10. Also days (…-05) and years. */
+function fillGaps(sorted: Bucket[]): Bucket[] {
+  const have = new Map(sorted.map((b) => [b.label, b]));
+  const cut = sorted[0].label.length, last = sorted[sorted.length - 1].label;
+  const d = new Date(`${(sorted[0].label + '-01-01').slice(0, 10)}T00:00:00Z`);
+  const out: Bucket[] = [];
+  for (let label = sorted[0].label; label <= last; label = d.toISOString().slice(0, cut)) {
+    out.push(have.get(label) ?? { label, value: 0, n: 0 });
+    // One mistyped year (0206) must not build a chart of six hundred thousand days.
+    if (out.length > 1000) return sorted;
+    if (cut === 4) d.setUTCFullYear(d.getUTCFullYear() + 1);
+    else if (cut === 7) d.setUTCMonth(d.getUTCMonth() + 1);
+    else d.setUTCDate(d.getUTCDate() + 1);
+  }
+  return out;
+}
+
+export function runSpec(spec: InsightSpec, allRows: any[], opts: { money?: boolean } = {}): InsightResult {
+  const matched = allRows.filter((r) => spec.filters.every((f) => matches(r, f)));
+  const cur = opts.money && spec.metric.fn !== 'count' ? oneCurrency(matched) : { rows: matched, currency: null, other: 0 };
+  const rows = cur.rows;
+  const money = { currency: cur.currency, otherCurrency: cur.other };
   const total = aggregate(rows, spec);
 
   if (!spec.groupBy) {
-    return { buckets: [{ label: 'Total', value: total, n: rows.length }], rows, total, truncated: false };
+    return { buckets: [{ label: 'Total', value: total, n: rows.length }], rows, total, truncated: false, ...money };
   }
 
+  const cut = spec.interval === 'year' ? 4 : spec.interval === 'month' ? 7 : 10;
   const groups = new Map<string, any[]>();
+  let dated = true;
   for (const r of rows) {
-    const v = r[spec.groupBy];
-    // A date groups by DAY, not by timestamp — otherwise every row is its own
-    // bucket and the chart is a barcode.
-    const key = (isDateLike(v) ? day(v) : null)
-      ?? (v === null || v === undefined || String(v).trim() === '' ? EMPTY_LABEL : String(v));
+    // A relation carries its name beside the raw id (0089); a chart of uuids says nothing.
+    const v = r[`${spec.groupBy}_label`] ?? r[spec.groupBy];
+    const empty = v === null || v === undefined || String(v).trim() === '';
+    // A date groups by month (or day, or year), not by timestamp — otherwise
+    // every row is its own bucket and the chart is a barcode.
+    const d = isDateLike(v) ? day(v)!.slice(0, cut) : null;
+    if (!empty && !d) dated = false;
+    const key = d ?? (empty ? EMPTY_LABEL : String(v));
     const bucket = groups.get(key);
     if (bucket) bucket.push(r);
     else groups.set(key, [r]);
@@ -125,16 +169,30 @@ export function runSpec(spec: InsightSpec, allRows: any[]): InsightResult {
   let buckets: Bucket[] = [...groups.entries()].map(([label, rs]) => ({
     label, value: aggregate(rs, spec), n: rs.length,
   }));
+  let truncated = buckets.length > spec.limit;
+
+  // Time runs left to right whatever the sort says, and when there is too much
+  // of it the RECENT end is the part worth keeping.
+  if (dated && buckets.some((b) => b.label !== EMPTY_LABEL)) {
+    const none = buckets.filter((b) => b.label === EMPTY_LABEL);
+    buckets = buckets.filter((b) => b.label !== EMPTY_LABEL).sort((a, b) => a.label.localeCompare(b.label));
+    // A month with nothing in it is a zero, not a month that did not happen:
+    // skipping it draws a steady line straight over the gap. Only for counts and
+    // sums (an average of nothing is not zero) and only where time is an axis.
+    if ((spec.chart === 'line' || spec.chart === 'bar') && (spec.metric.fn === 'count' || spec.metric.fn === 'sum')) buckets = fillGaps(buckets);
+    truncated = buckets.length > spec.limit;
+    if (truncated) buckets = buckets.slice(-spec.limit);
+    else if (spec.chart !== 'line') buckets.push(...none);
+    return { buckets, rows, total, truncated, ...money };
+  }
 
   buckets.sort(
     spec.sort === 'label_asc' ? (a, b) => a.label.localeCompare(b.label)
       : spec.sort === 'value_asc' ? (a, b) => a.value - b.value
         : (a, b) => b.value - a.value,
   );
-
-  const truncated = buckets.length > spec.limit;
   if (truncated) buckets = buckets.slice(0, spec.limit);
-  return { buckets, rows, total, truncated };
+  return { buckets, rows, total, truncated, ...money };
 }
 
 /** Looks like a date we should collapse to a day. */

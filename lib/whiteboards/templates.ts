@@ -27,7 +27,10 @@ export interface BoardTemplate {
 let seq = 0;
 const nid = (p: string) => `${p}${(seq++).toString(36)}`;
 
-const STICKY_W = 150, STICKY_H = 96, GAP = 14, PAD = 18, HEAD = 40;
+export const STICKY_W = 150, STICKY_H = 96, GAP = 14, PAD = 18, HEAD = 40;
+/** Tall enough for its text (about 22 characters a line), never shorter than a standard note. */
+export const noteHeight = (t: string) =>
+  Math.max(STICKY_H, 24 + 17 * t.split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 21)), 0));
 
 export function stickyNode(x: number, y: number, label: string, color: StickyColor = 'yellow', id?: string) {
   return { id: id ?? nid('s'), type: 'sticky', position: { x, y }, data: { label, color },
@@ -45,38 +48,45 @@ const arrow = (source: string, target: string) => ({
   markerEnd: { type: 'arrowclosed' },
 });
 
-interface Column { label: string; color: StickyColor; notes: string[]; perRow?: number }
+export interface BoardSection { label: string; color: StickyColor; notes: string[]; perRow?: number }
 
 /**
  * The layout every template shares: a title, a "how to use" note on the left,
  * then frames left-to-right, each holding a grid of stickies. One function so ten
  * boards look like one product — and so a frame always fits what it holds.
  */
-function columns(title: string, how: string[], cols: Column[], opts: { arrows?: boolean; rows?: Column[][] } = {}): BoardGraph {
+function columns(title: string, how: string[], cols: BoardSection[], opts: { arrows?: boolean; rows?: BoardSection[][] } = {}): BoardGraph {
+  return buildSections(title, how, opts.rows ?? [cols], opts);
+}
+
+/** The same layout for any rows of sections — the Copilot's boards are drawn here too. */
+export function buildSections(title: string, how: string[], rowsOfCols: BoardSection[][], opts: { arrows?: boolean } = {}): BoardGraph {
   seq = 0;
   const nodes: any[] = [];
   const edges: any[] = [];
-  nodes.push(textNode(0, 0, title, 'title', 640));
-  nodes.push(textNode(0, 64, 'How to use this board\n' + how.map((h, i) => `${i + 1}. ${h}`).join('\n'), 'body', 200));
+  if (title) nodes.push(textNode(0, 0, title, 'title', 640));
+  if (how.length) nodes.push(textNode(0, 64, 'How to use this board\n' + how.map((h, i) => `${i + 1}. ${h}`).join('\n'), 'body', 200));
 
-  const rowsOfCols = opts.rows ?? [cols];
   let y = 64;
   for (const row of rowsOfCols) {
-    let x = 240;
+    let x = how.length ? 240 : 0;
     let rowH = 0;
     const frameIds: string[] = [];
     for (const c of row) {
       const per = c.perRow ?? (c.notes.length > 2 ? 2 : Math.max(1, c.notes.length));
       const rowsN = Math.max(1, Math.ceil(c.notes.length / per));
       const w = PAD * 2 + per * STICKY_W + (per - 1) * GAP;
-      const h = HEAD + PAD + rowsN * STICKY_H + (rowsN - 1) * GAP + PAD;
+      const nh = Math.max(STICKY_H, ...c.notes.map(noteHeight));
+      const h = HEAD + PAD + rowsN * nh + (rowsN - 1) * GAP + PAD;
       const f = frameNode(x, y, w, h, c.label);
       frameIds.push(f.id);
       nodes.push(f);
       c.notes.forEach((n, i) => {
         const cx = x + PAD + (i % per) * (STICKY_W + GAP);
-        const cy = y + HEAD + Math.floor(i / per) * (STICKY_H + GAP);
-        nodes.push(stickyNode(cx, cy, n, c.color));
+        const cy = y + HEAD + Math.floor(i / per) * (nh + GAP);
+        const note = stickyNode(cx, cy, n, c.color);
+        note.style.height = nh;
+        nodes.push(note);
       });
       x += w + 32;
       rowH = Math.max(rowH, h);

@@ -71,8 +71,14 @@ export const TOOL_CATALOG: ToolInfo[] = [
   { name: 'get_doc', label: 'Read a document', group: 'Docs' },
   { name: 'save_doc', label: 'Write a document', group: 'Docs', write: true },
   { name: 'toggle_doc_item', label: 'Tick a to-do item', group: 'Docs', write: true },
+  { name: 'list_whiteboards', label: 'List whiteboards', group: 'Docs' },
+  { name: 'get_whiteboard', label: 'Read a whiteboard', group: 'Docs' },
+  { name: 'create_whiteboard', label: 'Create a whiteboard', group: 'Docs', write: true },
+  { name: 'edit_whiteboard', label: 'Edit a whiteboard', group: 'Docs', write: true },
 
   { name: 'get_finance_summary', label: 'Money in / out', group: 'Finance' },
+  { name: 'get_finance_kpis', label: 'Finance KPIs', group: 'Finance' },
+  { name: 'get_cash_forecast', label: 'Cash forecast', group: 'Finance' },
   { name: 'get_finance_trends', label: 'Monthly trends', group: 'Finance' },
   { name: 'get_ledger', label: 'Bank ledger', group: 'Finance' },
   { name: 'validate_iban', label: 'Validate an IBAN', group: 'Finance' },
@@ -122,11 +128,12 @@ export const TOOL_CATALOG: ToolInfo[] = [
   // Booking pages (0135). READ only: booking for someone sends them an email
   // and a calendar invite, which is a person's act on the booking page.
   { name: 'list_bookings', label: 'List booked meetings', group: 'Sales' },
-  // Time & leave (0136). Logging time is an ordinary write; asking for time
-  // off is not here at all — it emails approvers, so it is a person's click.
+  // Time & leave (0136). Logging time is an ordinary write; asking for time off
+  // emails the approvers, so a person approves the request before it is sent.
   { name: 'list_time_entries', label: 'Read timesheets', group: 'Team' },
   { name: 'log_time', label: 'Log time', group: 'Team', write: true },
   { name: 'list_time_off', label: 'See who is off', group: 'Team' },
+  { name: 'request_time_off', label: 'Ask for time off', group: 'Team', write: true, alwaysPropose: true },
   // Surveys (0138). READ: sending one emails customers, a person's click.
   { name: 'survey_results', label: 'Read survey results (NPS/CSAT)', group: 'Support' },
   { name: 'save_position', label: 'Create or edit a role', group: 'Hiring', write: true },

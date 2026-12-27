@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useLiveRefresh } from '@/lib/crm/live';
 import { usePrivy } from '@privy-io/react-auth';
 import { Plus, Trash2, AlertTriangle, Package } from 'lucide-react';
 import PageHeader from '@/components/dashboard/PageHeader';
@@ -81,6 +82,8 @@ export default function OrdersPage() {
     });
     return () => { dead = true; };
   }, [privy, load]);
+
+  useLiveRefresh(['orders'], () => { if (wsId && privy) load(wsId, privy); });
 
   const setStatus = async (r: Row, status: string) => {
     if (!privy || !wsId) return;

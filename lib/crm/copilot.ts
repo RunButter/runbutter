@@ -115,7 +115,7 @@ export interface TurnResult {
 }
 
 export function send(privy: string, ws: string, threadId: string, message: string, page: any, runId: string): Promise<TurnResult> {
-  return post('/api/copilot/chat', { privyUserId: privy, workspaceId: ws, threadId, message, page, runId });
+  return post('/api/copilot/chat', { privyUserId: privy, workspaceId: ws, threadId, message, page, runId, today: new Date().toLocaleDateString('en-CA') });
 }
 
 export function approve(privy: string, ws: string, runId: string): Promise<{ ok?: boolean; results?: any[]; error?: string }> {
@@ -192,6 +192,17 @@ export function describeCall(name: string, args: any): string {
         conditions: args?.conditions || [], schedule: args?.schedule || (args?.every ? { every: args.every, at: args.at, day: args.day } : null) };
       return `Automation “${args?.name || 'Untitled'}”: ${describeTrigger(a)} → ${(args?.actions || []).map((x: any) => actionLabel(x?.type).toLowerCase()).join(', then ')}`;
     }
+    case 'chart_records': return `Draw a chart of ${obj}${args?.group_by ? ` by ${String(args.group_by).replace(/_/g, ' ')}` : ''}`;
+    case 'create_whiteboard': return `Create the whiteboard “${args?.title || args?.template || 'Untitled'}”${Array.isArray(args?.sections) ? ` with ${args.sections.length} section${args.sections.length === 1 ? '' : 's'}` : ''}`;
+    case 'edit_whiteboard': {
+      const n = (k: string) => (Array.isArray(args?.[k]) ? args[k].length : 0);
+      const s = (c: number, w: string) => `${c} ${w}${c === 1 ? '' : 's'}`;
+      const parts = [n('add_notes') && `add ${s(n('add_notes'), 'note')}`, n('edit_notes') && `change ${s(n('edit_notes'), 'note')}`, n('remove') && `remove ${s(n('remove'), 'item')}`, n('add_sections') && `add ${s(n('add_sections'), 'section')}`, args?.title && `rename it “${args.title}”`, args?.company_id && 'link a customer'].filter(Boolean);
+      return `Edit a whiteboard: ${parts.join(', ') || 'no change'}`;
+    }
+    case 'request_time_off': return `Ask for time off: ${args?.type || ''}, ${args?.start_date || ''}${args?.end_date && args.end_date !== args.start_date ? ` to ${args.end_date}` : ''}${args?.days ? ` (${args.days} working day${Number(args.days) === 1 ? '' : 's'})` : ''}`;
+    case 'get_finance_kpis': return 'Read the finance KPIs';
+    case 'get_cash_forecast': return 'Project the cash forecast';
     case 'propose_field': return `Add a ${args?.type || ''} field “${args?.label || ''}” to ${String(args?.object || '').replace(/_/g, ' ')}`;
     case 'save_document': {
       const n = Array.isArray(args?.lines) ? args.lines.length : 0;

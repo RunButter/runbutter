@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { notFound, useParams, usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useLiveRefresh } from '@/lib/crm/live';
 import { usePrivy } from '@privy-io/react-auth';
 import { Plus, Loader2, X, Columns3, CalendarDays } from 'lucide-react';
 import { MOCK_PIPELINES } from '@/lib/crm/mock';
@@ -57,6 +58,7 @@ export default function BoardPage() {
   }, [pipeline, ready, privy, slug, reloads]);
 
   const refresh = useCallback(() => setReloads((n) => n + 1), []);
+  useLiveRefresh(['deals'], refresh);
 
   if (!pipeline) return notFound();
 

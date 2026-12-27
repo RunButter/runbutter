@@ -21,6 +21,9 @@ import { readFileSync } from 'node:fs';
 const PORT = Number(process.env.CHECK_ROUTES_PORT || 3123);
 const BASE = `http://127.0.0.1:${PORT}`;
 
+// Signed-in screens reached from another screen rather than the menu.
+const LINKED = ['/insights', '/ask'];
+
 const PUBLIC = [
   '/', '/developers', '/brand', '/plugins', '/ai-agents', '/pdf', '/qr',
   '/robots.txt', '/sitemap.xml', '/llms.txt', '/t.js', '/support.js',
@@ -43,7 +46,7 @@ async function waitUp(ms = 60_000) {
   throw new Error('check-routes: the server did not start');
 }
 
-const routes = [...new Set([...navRoutes(), ...PUBLIC])];
+const routes = [...new Set([...navRoutes(), ...LINKED, ...PUBLIC])];
 const server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-p', String(PORT)], {
   stdio: ['ignore', 'ignore', 'inherit'], env: process.env,
 });

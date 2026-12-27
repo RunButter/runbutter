@@ -26,6 +26,15 @@ const READ_TTL_MS = 20_000;
 const READ_RE = /^(get|list|search|suggest)_/;
 const isRead = (fn: string) => READ_RE.test(fn);
 
+// Never memoised: screens POLL these, or read them right after a server route
+// wrote them (which this browser-side cache cannot know about). Answered from a
+// 20-second memo, the Copilot's live steps froze, a quick follow-up came back
+// without its reply, and a new chat message took up to 20 seconds to appear.
+const LIVE_READS = new Set([
+  'get_agent_run', 'get_agent_runs', 'get_copilot_thread', 'get_copilot_threads',
+  'get_channels', 'get_messages', 'get_support_inbox', 'get_support_thread',
+]);
+
 type Result = { data: any; error: any };
 const cache = new Map<string, { at: number; value: Result }>();
 const inflight = new Map<string, Promise<Result>>();
@@ -136,6 +145,12 @@ export async function rpc(fn: string, args?: Record<string, any>, opts?: RpcOpti
   if (!isRead(fn)) {
     const out = await call(fn, a);
     clearRpcCache();
+    return out;
+  }
+
+  if (LIVE_READS.has(fn)) {
+    const out = await call(fn, a);
+    if (out.error && !quiet) announceReadFailure(fn, out.error);
     return out;
   }
 

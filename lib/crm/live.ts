@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { clearRpcCache } from '@/lib/rpc';
 
 /**
  * "The copilot changed something — reload what you are showing."
@@ -33,6 +34,9 @@ export interface Changed {
 
 export function notifyChanged(what: Changed): void {
   if (typeof window === 'undefined') return;
+  // The write happened on the server, so the browser's 20-second read memo does
+  // not know about it. Without this the page "refreshed" to the same old rows.
+  clearRpcCache();
   window.dispatchEvent(new CustomEvent<Changed>(EVENT, { detail: what }));
 }
 
@@ -80,6 +84,14 @@ export function useLiveRefresh(keys: string[], reload: () => void): void {
  */
 const WRITERS = new Set(['create_record', 'update_record', 'add_record_note']);
 
+/** Dedicated tools → what the screens showing them listen for. */
+const TOUCHES: Record<string, string[]> = {
+  create_deal: ['deals'], update_deal: ['deals'], move_deal: ['deals'],
+  save_order: ['orders'], save_document: ['invoices', 'offers'], save_post: ['posts'], save_form: ['forms'],
+  log_time: ['time'], request_time_off: ['time-off'], propose_automation: ['automations'],
+  create_whiteboard: ['whiteboards'], edit_whiteboard: ['whiteboards'],
+};
+
 export function changedFromSteps(steps: any[]): Changed | null {
   const objects = new Set<string>();
   let docs = false, newsletters = false;
@@ -94,6 +106,10 @@ export function changedFromSteps(steps: any[]): Changed | null {
     // which is the most confusing possible moment to do it.
     if (s.result && typeof s.result === 'object' && (s.result as any).proposed) continue;
     if (WRITERS.has(s.name) && s.args?.object) objects.add(String(s.args.object));
+    for (const k of TOUCHES[s.name] || []) objects.add(k);
+    // The open board listens for ITSELF: reloading it over an edit to another
+    // board would throw away a move somebody has just made.
+    if (s.name === 'edit_whiteboard' && s.args?.id) objects.add(`whiteboard:${s.args.id}`);
     if (s.name === 'save_doc' || s.name === 'toggle_doc_item') docs = true;
     if (s.name === 'save_newsletter') newsletters = true;
   }

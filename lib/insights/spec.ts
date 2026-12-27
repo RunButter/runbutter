@@ -42,6 +42,10 @@ export type ChartKind = (typeof CHART_KINDS)[number];
 export const SORTS = ['value_desc', 'value_asc', 'label_asc'] as const;
 export type SortKind = (typeof SORTS)[number];
 
+/** How a date column is grouped. Month by default: one bar per day is a barcode. */
+export const INTERVALS = ['day', 'month', 'year'] as const;
+export type Interval = (typeof INTERVALS)[number];
+
 /** Operators that only make sense on a number or a date. */
 const NUMERIC_OPS: FilterOp[] = ['gt', 'gte', 'lt', 'lte'];
 const DATE_OPS: FilterOp[] = ['before', 'after', 'in_last_days'];
@@ -60,6 +64,8 @@ export interface InsightSpec {
   sort: SortKind;
   limit: number;
   title: string;
+  /** Only when `groupBy` is a date. */
+  interval?: Interval;
 }
 
 /** The minimum a validator needs to know about an object: its real columns. */
@@ -132,6 +138,57 @@ export function normalizeSpec(raw: any, schema: SchemaObject | undefined): Insig
     sort: oneOf<SortKind>(raw.sort, SORTS, 'value_desc'),
     limit: Number.isFinite(limitRaw) ? Math.min(Math.max(Math.trunc(limitRaw), 1), MAX_LIMIT) : 12,
     title: typeof raw.title === 'string' && raw.title.trim() ? raw.title.trim().slice(0, 120) : 'Untitled',
+    ...(groupBy && isDate(typeOf(groupBy)) ? { interval: oneOf<Interval>(raw.interval, INTERVALS, 'month') } : {}),
+  };
+}
+
+/** Columns that are plumbing, not something anyone charts. */
+const PLUMBING = /^(id|workspace_id|company_id|position|custom_fields|data|logo_url|avatar_url|search_.*|.*_id|.*_label)$/;
+const human = (k: string) => { const t = k.replace(/_/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1); };
+
+/**
+ * The columns a chart may use: the declared ones, plus whatever else the rows
+ * really carry (a joined client name, a created date, a field added in
+ * Settings → Objects). The chart screen and the Copilot's `chart_records` both
+ * build their schema here, so a chart made in one opens unchanged in the other.
+ */
+export function schemaFor(slug: string, plural: string, declared: SchemaField[], rows: any[]): SchemaObject {
+  const fields = [...declared];
+  const seen = new Set(fields.map((f) => f.key));
+  for (const r of rows.slice(0, 50)) for (const [k, v] of Object.entries(r || {})) {
+    if (seen.has(k) || v === null || v === undefined || v === '' || typeof v === 'object' || PLUMBING.test(k)) continue;
+    seen.add(k);
+    fields.push({ key: k, label: human(k), type: typeof v === 'number' ? 'number' : /^\d{4}-\d{2}-\d{2}/.test(String(v)) ? 'date' : 'text' });
+  }
+  return { slug, plural, fields };
+}
+
+/**
+ * A spec as a link, flat and readable like every other list URL
+ * (`lib/crm/list-url.ts`): the Copilot hands one back, a person edits it.
+ */
+export function specToQuery(s: InsightSpec): string {
+  const q = new URLSearchParams({ object: s.object });
+  if (s.groupBy) q.set('by', s.groupBy);
+  if (s.interval) q.set('interval', s.interval);
+  if (s.metric.fn !== 'count') { q.set('measure', s.metric.fn); if (s.metric.field) q.set('field', s.metric.field); }
+  q.set('chart', s.chart);
+  if (s.groupBy && s.sort !== 'value_desc') q.set('sort', s.sort);
+  if (s.limit !== 12) q.set('limit', String(s.limit));
+  if (s.title) q.set('title', s.title);
+  for (const f of s.filters) q.append('where', `${f.field}~${f.op}~${f.value}`);
+  return q.toString();
+}
+
+/** The other way. UNVALIDATED: always pass the result through `normalizeSpec`. */
+export function specFromQuery(q: URLSearchParams): any | null {
+  const object = q.get('object');
+  if (!object) return null;
+  return {
+    object, groupBy: q.get('by'), interval: q.get('interval') ?? undefined,
+    metric: { fn: q.get('measure') || 'count', field: q.get('field') },
+    chart: q.get('chart'), sort: q.get('sort') || 'value_desc', limit: q.get('limit') || 12, title: q.get('title') || '',
+    filters: q.getAll('where').map((w) => { const [field, op, ...v] = w.split('~'); return { field, op, value: v.join('~') }; }),
   };
 }
 
@@ -155,6 +212,6 @@ export function describeSpec(spec: InsightSpec, schema: SchemaObject): string {
       return `${label(f.field)} ${OP_WORDS[f.op] || f.op.replace(/_/g, ' ')} ${v ?? ''}`.trim();
     }).join(' and ')}`
     : '';
-  const by = spec.groupBy ? `, by ${label(spec.groupBy)}` : '';
+  const by = spec.groupBy ? `, by ${label(spec.groupBy)}${spec.interval ? ` (${spec.interval})` : ''}` : '';
   return `${metric}${where}${by}`;
 }

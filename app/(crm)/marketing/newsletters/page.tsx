@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useLiveRefresh } from '@/lib/crm/live';
 import { usePrivy } from '@privy-io/react-auth';
 import { Plus, Loader2, Mail, Users, Clock, Ban, Trash2, Upload, X, Check, Filter, GitBranch } from 'lucide-react';
 import { getWorkspace, type WorkspaceContext } from '@/lib/crm/data';
@@ -66,6 +67,7 @@ export default function NewslettersPage() {
   }, [ready, privy, reload]);
 
   const refresh = () => { if (ws && privy) reload(ws, privy); };
+  useLiveRefresh(['newsletters'], refresh);
 
   const create = async () => {
     if (!ws || !privy) return;

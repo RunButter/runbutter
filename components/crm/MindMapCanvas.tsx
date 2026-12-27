@@ -333,7 +333,7 @@ function Canvas({ initial, onDirty }: { initial: MindMapGraph; onDirty: (g: Mind
           ['box', Square, 'Box'],
         ] as const).map(([k, Icon, label]) => (
           <button key={k} onClick={() => add(k)} title={label} aria-label={`Add ${label.toLowerCase()}`}
-            className="h-8 px-2.5 inline-flex items-center gap-1.5 rounded-md text-sm text-secondary hover:text-primary hover:bg-surface-hover transition-colors">
+            className="h-8 px-2.5 inline-flex items-center gap-1.5 whitespace-nowrap rounded-md text-sm text-secondary hover:text-primary hover:bg-surface-hover transition-colors">
             <Icon className="w-4 h-4" /><span className="hidden md:inline">{label}</span>
           </button>
         ))}
@@ -347,7 +347,7 @@ function Canvas({ initial, onDirty }: { initial: MindMapGraph; onDirty: (g: Mind
           <>
             <span className="mx-1 h-5 w-px bg-subtle" />
             <button onClick={removeSelected} aria-label={`Delete ${selectedCount} selected`}
-              className="h-8 px-2.5 inline-flex items-center gap-1.5 rounded-md text-sm text-danger hover:bg-surface-hover transition-colors">
+              className="h-8 px-2.5 inline-flex items-center gap-1.5 whitespace-nowrap rounded-md text-sm text-danger hover:bg-surface-hover transition-colors">
               <Trash2 className="w-4 h-4" /> {selectedCount}
             </button>
           </>

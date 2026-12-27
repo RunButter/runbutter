@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLiveRefresh } from '@/lib/crm/live';
 import { usePrivy } from '@privy-io/react-auth';
 import {
   Zap, Plus, Trash2, Clock, Radio, Copy, Check, Play, Loader2, ChevronDown, ArrowRight, X,
@@ -74,6 +75,8 @@ export default function AutomationsPage() {
     const [a, r] = await Promise.all([loadAutomations(privy), loadAutomationRuns(privy)]);
     setRows(a.rows); setLive(a.live); setRuns(r.rows); setLoading(false);
   }, [privy]);
+
+  useLiveRefresh(['automations'], reload);
 
   // What the editor's pickers offer. Loaded once; none of it blocks the list.
   const loadDeps = useCallback(async () => {

@@ -20,7 +20,8 @@ export interface PublishInput {
   title: string;
   result: InsightResult;
   chart: ChartKind;
-  currency: boolean;
+  /** The code the amounts are in. The public page has no workspace to fall back on, so it must travel. */
+  currency: string | false;
   query: string;
   /** Days until the link stops working. Omit for no expiry. */
   days?: number | null;

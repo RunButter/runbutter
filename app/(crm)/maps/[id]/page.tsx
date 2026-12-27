@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import dynamic from 'next/dynamic';
+import { useLiveRefresh } from '@/lib/crm/live';
 import { usePrivy } from '@privy-io/react-auth';
 import { AlertCircle, Presentation, ChevronRight } from 'lucide-react';
 import { loadRecords } from '@/lib/crm/data';
@@ -37,6 +38,8 @@ export default function MindMapPage() {
   const [orgId, setOrgId] = useState<string>('');
   const [companies, setCompanies] = useState<{ id: string; name: string }[]>([]);
 
+  const [drawn, setDrawn] = useState(0);
+  const [version, setVersion] = useState(0);
   useEffect(() => {
     if (!ready || !privy || !id) return;
     loadMindMap(privy, id).then(({ map, error: err }) => {
@@ -44,10 +47,11 @@ export default function MindMapPage() {
       setTitle(map.title);
       renameSaved.current = map.title;
       setInitial(map.graph);
+      setDrawn((n) => n + 1);
       setOrgId(map.organization_id ?? '');
       if (map.organization_id && map.organization_name) setCompanies([{ id: map.organization_id, name: map.organization_name }]);
     });
-  }, [ready, privy, id]);
+  }, [ready, privy, id, version]);
 
   // Debounced autosave. Dragging a box fires a change per frame, so saving on
   // every change would be a request per frame; this collapses a drag into one.
@@ -70,6 +74,15 @@ export default function MindMapPage() {
     setError('');
     setSavedAt(`Saved ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`);
   }, [privy, id]);
+
+  // The Copilot changed this board: show it, in place. An autosave still waiting
+  // holds the OLD board and would erase what was just drawn, so it is dropped now,
+  // before the reload rather than after it.
+  useLiveRefresh([`whiteboard:${id}`], useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    pending.current = null;
+    setVersion((n) => n + 1);
+  }, []));
 
   const onDirty = useCallback((g: MindMapGraph) => {
     pending.current = g;
@@ -146,7 +159,7 @@ export default function MindMapPage() {
         {!ready || (!initial && !error) ? (
           <AppLoading />
         ) : initial ? (
-          <MindMapCanvas initial={initial} saving={saving} savedAt={savedAt} onDirty={onDirty} />
+          <MindMapCanvas key={drawn} initial={initial} saving={saving} savedAt={savedAt} onDirty={onDirty} />
         ) : null}
       </div>
     </>

@@ -397,7 +397,7 @@ Asked to "review code, fix bugs". What was actually wrong, all of it silent:
 - `FinanceChart` draws at its container's real width. A fixed `viewBox` scales the TEXT too: labels
   were 4px on a phone.
 
-## Whiteboards (0140) + Cards view + Ask AI (2026-12)
+## Whiteboards (0140) + Cards view (2026-12)
 Asked for "the whiteboards and other features" from the Accordee demo — the LOOK and the ideas, none
 of their code.
 - **Whiteboards = Maps, grown up** (`/maps`, nav label "Whiteboards", Workspace beside Docs). Same
@@ -423,10 +423,39 @@ of their code.
   drawn when the status offers none. Dates compare as local `YYYY-MM-DD` strings.
 - **Calculate row** on `RecordTable`: per column, Sum/Average/Min/Max or Filled/Empty, over the rows
   ON SCREEN, remembered per object in localStorage.
-- **Ask AI** (`/ask`): the Copilot as a page. It never runs a turn — it dispatches
-  `window` event `copilot:open` `{ text?, thread?, fresh? }` and the dock runs it, so there is still
-  ONE conversation path. A pending question waits for the dock to know the workspace. **⌘J / Ctrl+J**
-  toggles the dock anywhere. Any future "Quick chat" button should dispatch the same event.
+- **Ask AI is gone (2026-12)**: it was a second door to the same conversation. `/ask` redirects to
+  `/home?copilot=1`; its suggestions and recent chats are the Copilot's empty state. Any screen can
+  still hand the dock a question: `window` event `copilot:open` `{ text?, thread?, fresh? }` — ONE
+  conversation path. **⌘J / Ctrl+J** toggles the dock anywhere.
+
+## The Copilot cleanup (2026-12) — "why do we have Ask AI and Insights?"
+- **Charts live in the conversation.** `chart_records` returned buckets that NOTHING drew; `ChartCard` in
+  `CopilotPanel` draws them, and "Edit or share" opens `/insights` (now "Chart builder", off the menu, no
+  AI key needed) with the whole spec in the URL (`specToQuery`/`specFromQuery`; always re-validate with
+  `normalizeSpec`). `/api/insights/ask` is deleted. `schemaFor()` is the ONE list of chartable columns.
+  - A filter it cannot run is an ERROR to the model, never dropped: dropping it answers another question.
+  - Dates group by month, always left to right, with empty months as 0 (counts and sums only).
+  - Money covers ONE currency (the most common) and says how many records it left out. Published
+    snapshots store the currency CODE; the public page has no workspace to fall back on.
+- **Custom objects never worked for agents**: `callTool` checked `object` against the built-in list and
+  refused Leads/Vehicles that `list_objects` had just offered. `assertObject` accepts the workspace's own.
+  It cannot simply be removed: `list_records` answers `[]` for a type that does not exist.
+- **New tools**: `list/get/create/edit_whiteboard` (the model speaks in SECTIONS; geometry is
+  `lib/whiteboards/edit.ts`), `get_finance_kpis`, `get_cash_forecast` (what-if arguments, saves nothing),
+  `request_time_off` (`alwaysPropose`, own leave only, never `force`; the route and the tool share
+  `lib/time/leave-request.ts`). Sending, publishing, booking and deleting stay human clicks.
+- **The page updates while the Copilot works**: `tell()` notifies per finished step, not once at the end.
+  `notifyChanged` clears the read cache first — the 20-second memo in `lib/rpc.ts` made every "refresh"
+  re-render old rows. Polled reads (`LIVE_READS`) are never memoised. A new write tool goes in `TOUCHES`
+  (`lib/crm/live.ts`). An open board listens for `whiteboard:<id>` — its own id only, because the
+  reload drops a waiting autosave.
+- **A failed turn showed nothing**: reloading the thread cleared the error, "No AI key yet" included.
+  Never go through `openThread()` after a run. Approvals now say which change was refused and why.
+- The runner tells the model today's date (the browser's day for the Copilot); "overdue" was a guess.
+- **Driving it end to end without a provider**: a scratch copy with the Privy stub, `next dev`, a ~60-line
+  HTTP server that answers `/rest/v1/rpc/<fn>` from local Postgres AND `/v1/chat/completions` from a
+  script, and an `ai_providers` row (`custom`, base URL on that server, `AI_ALLOWED_HOSTS`). Everything
+  between is real code. Still never run against a real model.
 
 ## Booking pages (0135) — `docs/booking.md`
 Calendar → Booking pages: a Calendly alternative. `/book/<slug>` (public, framable, `?embed=1`) →
@@ -486,7 +515,7 @@ HR → Time & leave: Timesheet (`/time`), Time off (`/time/off`), Reports (`/tim
   workspace's holidays; `get_calendar` redefined IN FULL with `leave` + `holiday` kinds.
 - `SectionTabs` lit EVERY tab whose href prefixed the path (`/calendar` on `/calendar/booking`, `/inbox`
   on `/inbox/widget`); it now picks the LONGEST match.
-- Copilot: `list_time_entries`, `log_time` (write), `list_time_off`. Requesting time off is not a tool.
+- Copilot: `list_time_entries`, `log_time` (write), `list_time_off`. `request_time_off` is always a proposal.
 - Verified: SQL suite (allowances, overlaps, recount, privacy, timers, invoicing once, automations,
   0 anon-callable), the route against Postgres (10 checks), the pages in Chromium (desktop + 390 px).
 
@@ -1340,7 +1369,7 @@ a `scrollWidth` check never sees. "Phone" = `max-width: 639px` (below Tailwind `
 
 ## MCP / agent tools (`lib/agents/tools.ts`)
 - ONE tool executor is shared by `/api/mcp` and the in-app agent runner, so an external
-  MCP client and an agent take the identical, tenancy-safe path. **36 tools**, not just CRUD:
+  MCP client and an agent take the identical, tenancy-safe path. **80-odd tools**, not just CRUD:
   finance summary/trends/ledger, sanctions screening, IBAN validation, invoice-text parsing,
   analytics, positions, candidate FTS, pipeline boards, file search, research notes, connections.
   The count lives in `lib/agents/catalog.ts` — read it rather than trusting any number written down,
@@ -1799,12 +1828,9 @@ skills builder with zip import · `/ai-cost`, a public free tool · runway on th
   objects get both free. Board columns are declared options ∪ present values ∪ "No value" — **no
   record may ever be hidden**, which is what makes it trustworthy. Dragging is a one-key partial
   update, safe only because of 0088.
-- **`/insights` — ask a question, get a chart** (`lib/insights/*`, `InsightChart`). ⚠️ The PAGE and
-  `/api/insights/ask` were described here for two months and never committed — the engine shipped,
-  the screen did not, and nothing linked to it. Both exist now (2026-10), in Workspace. The model NEVER
-  sees a record: it gets column NAMES and returns a validated SPEC, and the arithmetic happens in
-  the browser over `list_records`. Same shape as `/api/workspace/build`, same reason. The query is
-  always shown and every part of it is a dropdown, so the screen works with **no AI key at all**.
+- **`/insights` — the chart builder** (`lib/insights/*`, `InsightChart`), opened from a Copilot chart;
+  see "The Copilot cleanup". A chart is a validated SPEC and the arithmetic runs over `list_records`;
+  every part of the query is a dropdown, so it works with **no AI key at all**.
 - **A failed read no longer looks like an empty one.** 34 call sites did `const { data } = await
   rpc(…)`; instead of 20 files of churn, a failed READ announces itself and the shell says so
   (`LoadErrorBanner`, both shells). `{ quiet: true }` opts out for reads that already degrade on

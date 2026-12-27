@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useLiveRefresh } from '@/lib/crm/live';
 import { usePrivy } from '@privy-io/react-auth';
 import { Plus, MessageCircle, Loader2, CalendarDays, LayoutGrid, Workflow } from 'lucide-react';
 import { loadPosts, savePost, setPostSchedule, type PostListItem } from '@/lib/crm/data';
@@ -43,6 +44,7 @@ export default function PostsPage() {
   const [ws, setWs] = useState<WorkspaceContext | null>(null);
   const [board, setBoard] = useState<PostBoardGraph>(EMPTY_BOARD);
 
+  useLiveRefresh(['posts'], () => { loadPosts(privy).then((res) => { setPosts(res.posts); setLive(res.live); }); });
   useEffect(() => {
     if (!ready) return;
     loadPosts(privy).then((res) => { setPosts(res.posts); setLive(res.live); setLoading(false); });

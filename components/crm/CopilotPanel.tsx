@@ -1,12 +1,15 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { usePrivy } from '@privy-io/react-auth';
 import {
   MessageSquareText, ArrowUp, Loader2, Check, X, PanelRightClose, PanelRightOpen,
-  Plus, MessageSquare, Trash2, ChevronDown, AtSign, Wrench, AlertCircle,
+  Plus, MessageSquare, Trash2, ChevronDown, AtSign, Wrench, AlertCircle, BarChart3, ArrowUpRight,
 } from 'lucide-react';
+import InsightChart from '@/components/crm/InsightChart';
+import { isWriteTool } from '@/lib/agents/catalog';
 import BorderBeam from '@/components/ui/BorderBeam';
 import { getWorkspace } from '@/lib/crm/data';
 import { notifyChanged, changedFromSteps } from '@/lib/crm/live';
@@ -85,9 +88,19 @@ export default function CopilotPanel() {
     setOpen(wideNow() && (o === null ? window.innerWidth >= 1536 : o === '1'));
   }, []);
 
+  // `/ask`, the old full-page version, redirects to `/home?copilot=1`.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('copilot') === '1') setOpen(true);
+  }, []);
+
   // Following a link out of the conversation on a phone should show the page,
   // not leave the sheet over it.
-  useEffect(() => { if (!wideNow()) setOpen(false); }, [pathname]);
+  const firstPath = useRef(pathname);
+  useEffect(() => {
+    if (firstPath.current === pathname) return;
+    firstPath.current = pathname;
+    if (!wideNow()) setOpen(false);
+  }, [pathname]);
 
   useEffect(() => { if (privy) getWorkspace(privy).then((w) => setWs(w?.id ?? null)).catch(() => {}); }, [privy]);
 
@@ -145,7 +158,10 @@ export default function CopilotPanel() {
 
   const submit = async (override?: string) => {
     const msg = (typeof override === 'string' ? override : input).trim();
-    if (!msg || !privy || !ws || busy) return;
+    if (!msg || !privy || busy) return;
+    // Typed before the workspace resolved: hold it and send it then, rather than
+    // swallowing an Enter pressed in the first second.
+    if (!ws) { setPending(msg); setInput(''); return; }
 
     // A thread is created lazily on the first message, so opening the panel and
     // closing it again does not litter the list with empty conversations.
@@ -172,28 +188,42 @@ export default function CopilotPanel() {
     // arrive until the whole loop finishes, which for a twenty-step answer is a
     // long time to show nothing at all.
     let stop = false;
+    // Each finished step tells the page behind the dock what it changed, as it
+    // happens: a list grows while the Copilot works instead of once at the end.
+    // A step still running has changed nothing yet, so it waits its turn.
+    let told = 0;
+    const tell = (steps: CopilotStep[]) => {
+      const from = told;
+      while (told < steps.length && steps[told].status !== 'running') told++;
+      const changed = changedFromSteps(steps.slice(from, told));
+      if (changed) notifyChanged(changed);
+    };
     const poll = async () => {
       while (!stop) {
         await new Promise((r) => setTimeout(r, 900));
         if (stop) break;
         const live = await pollRun(privy, runId);
-        if (live?.steps?.length) setLiveSteps(live.steps);
+        if (!stop && live?.steps?.length) { setLiveSteps(live.steps); tell(live.steps); }
       }
     };
     poll();
 
     const res = await send(privy, ws, t.id, msg, page, runId);
     stop = true;
-    setBusy(false);
-    if (res.error) { setError(res.error); }
-    setLiveSteps([]);
-    await openThread(t.id);
+    tell(((res as any).steps || []) as CopilotStep[]);   // whatever the last poll missed
+    // The answer is loaded BEFORE the working state goes away, so there is no
+    // moment with neither. And not through openThread(), which clears the error:
+    // "No AI key yet" used to flash past and leave an unanswered question.
+    const fresh = await loadThread(privy, t.id);
+    setBusy(false); setLiveSteps([]);
+    if (fresh) setThread_((cur) => (cur && cur.id !== fresh.id ? cur : fresh));
+    if (res.error) {
+      setError(res.error);
+      // Refused before it was stored: give them their words back.
+      if (fresh && !fresh.messages.some((x) => x.role === 'user' && x.content === msg)) setInput((v) => v || msg);
+    }
+    scrollDown();
     refreshThreads();
-    // Tell the page behind the dock what moved, so the list the person is
-    // looking at shows the record the copilot just made instead of needing a
-    // reload to admit it exists.
-    const changed = changedFromSteps((res as any).steps || []);
-    if (changed) notifyChanged(changed);
   };
 
   const doApprove = async (runId: string) => {
@@ -238,12 +268,12 @@ export default function CopilotPanel() {
 
   const toggle = (v: boolean) => { setOpen(v); if (wideNow()) localStorage.setItem(KEY_OPEN, v ? '1' : '0'); };
 
-  // Any screen can hand the dock a question or a thread (the Ask page, a
-  // "Quick chat" button) by dispatching `copilot:open`. The dock stays the ONE
+  // Any screen can hand the dock a question or a thread (a
+  // "Quick chat" button, the chart builder) by dispatching `copilot:open`. The dock stays the ONE
   // place a conversation runs, so approvals, live steps and history behave the
   // same however it was opened.
   // Held until the next render (so a `fresh` reset has landed) and until the
-  // workspace is known — the Ask page can fire before the dock has resolved it.
+  // workspace is known — somebody can type before the dock has resolved it.
   const [pending, setPending] = useState<string | null>(null);
   const submitRef = useRef(submit);
   submitRef.current = submit;
@@ -353,7 +383,8 @@ export default function CopilotPanel() {
         {unavailable ? (
           <Notice>The copilot needs migration <span className="font-mono">0102</span>. Run it and reload.</Notice>
         ) : !thread || thread.messages.length === 0 ? (
-          <Empty label={pageLabel} onPick={(s) => { setInput(s); taRef.current?.focus(); }} />
+          <Empty label={pageLabel} threads={(threads || []).filter((t) => t.id !== thread?.id && t.title).slice(0, 4)}
+            onOpen={openThread} onPick={(s) => { setInput(s); taRef.current?.focus(); }} />
         ) : (
           thread.messages.map((m) => <Turn key={m.id} m={m} onApprove={doApprove} busy={busy} />)
         )}
@@ -385,11 +416,13 @@ function Notice({ children, tone = 'muted' }: { children: React.ReactNode; tone?
   );
 }
 
-function Empty({ label, onPick }: { label: string; onPick: (s: string) => void }) {
+function Empty({ label, threads, onPick, onOpen }: {
+  label: string; threads: CopilotThreadRow[]; onPick: (s: string) => void; onOpen: (id: string) => void;
+}) {
   // Suggestions that use the CURRENT SCREEN, because a generic starter list is
   // the part of every assistant nobody clicks.
-  const here = label && label !== 'Ask AI' ? `What should I know about ${label.toLowerCase()} right now?` : 'What changed in the workspace this week?';
-  const picks = [here, 'Which clients owe us money?', 'Draft a follow-up to the oldest open deal'];
+  const here = label && label !== 'Home' ? `What should I know about ${label.toLowerCase()} right now?` : 'What moved in the pipeline this week?';
+  const picks = [here, 'Which invoices are overdue, and who owes the most?', 'Chart our expenses by category', 'Draft a follow-up to the oldest open deal'];
   return (
     <div className="pt-6">
       <p className="text-sm text-secondary mb-1">Ask about your workspace.</p>
@@ -404,7 +437,62 @@ function Empty({ label, onPick }: { label: string; onPick: (s: string) => void }
           </button>
         ))}
       </div>
+      <Link href="/insights" className="mt-3 inline-flex items-center gap-1.5 text-xs text-tertiary hover:text-primary">
+        <BarChart3 className="w-3.5 h-3.5" /> Build a chart by hand
+      </Link>
+      {threads.length > 0 && (
+        <div className="mt-6">
+          <p className="text-xs text-tertiary mb-1">Recent</p>
+          {threads.map((t) => (
+            <button key={t.id} onClick={() => onOpen(t.id)}
+              className="w-full h-8 -mx-2 px-2 flex items-center gap-2 rounded-md text-left text-xs text-secondary hover:bg-surface-hover">
+              <MessageSquare className="w-3 h-3 text-tertiary shrink-0" />
+              <span className="truncate">{t.title}</span>
+            </button>
+          ))}
+        </div>
+      )}
     </div>
+  );
+}
+
+/** What a chart_records call returned, drawn. The same component the chart builder uses. */
+function ChartCard({ r }: { r: any }) {
+  return (
+    <div className="rounded-xl ring-1 ring-subtle bg-surface p-3">
+      <div className="flex items-center gap-2">
+        <p className="min-w-0 flex-1 truncate text-xs font-medium text-primary first-letter:uppercase">{String(r.title || '').replace(/_/g, ' ')}</p>
+        {r.link && (
+          <Link href={r.link} className="shrink-0 inline-flex items-center gap-0.5 text-2xs text-tertiary hover:text-primary">
+            Edit or share <ArrowUpRight className="w-3 h-3" />
+          </Link>
+        )}
+      </div>
+      <InsightChart buckets={r.buckets} kind={r.chart} currency={r.money ? r.currency || true : false} total={Number(r.total) || 0} />
+      {r.left_out && <p className="text-2xs text-tertiary">{r.left_out}.</p>}
+    </div>
+  );
+}
+
+/** Changes that were made, each with a link to the thing — or why it was refused. */
+function Outcome({ items }: { items: { name: string; args: any; result: any }[] }) {
+  return (
+    <ul className="space-y-1">
+      {items.map((x, i) => {
+        const failed = x.result?.error;
+        return (
+          <li key={i} className={`flex items-start gap-1.5 text-xs ${failed ? 'text-danger' : 'text-secondary'}`}>
+            {failed ? <X className="w-3.5 h-3.5 shrink-0 mt-px" /> : <Check className="w-3.5 h-3.5 shrink-0 mt-px text-success" />}
+            <span className="min-w-0 break-words">
+              {describeCall(x.name, x.args)}{failed ? `: not applied. ${failed}` : ''}
+              {!failed && typeof x.result?.link === 'string' && x.result.link.startsWith('/') && (
+                <> · <Link href={x.result.link} className="underline underline-offset-2 hover:text-primary">Open</Link></>
+              )}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -420,12 +508,21 @@ function Turn({ m, onApprove, busy }: { m: CopilotMessage; onApprove: (id: strin
   }
   const steps = (m.steps || []).filter((s) => s.type === 'tool');
   const proposed = m.proposed || [];
+  const charts = steps.filter((s) => s.name === 'chart_records' && Array.isArray(s.result?.buckets));
+  // Changes made on the spot (Auto) and changes made by pressing Apply.
+  const made = [
+    ...steps.filter((s) => isWriteTool(s.name || '') && s.result && !s.result.proposed && !s.result.error)
+      .map((s) => ({ name: s.name!, args: s.args, result: s.result })),
+    ...(m.steps || []).flatMap((s) => (s.type === 'approved' ? s.results || [] : [])),
+  ];
   return (
     <div className="space-y-2">
       {steps.length > 0 && <Steps steps={steps} />}
       {m.content && (
         <div className="text-sm text-primary whitespace-pre-wrap break-words leading-relaxed">{m.content}</div>
       )}
+      {charts.map((c, i) => <ChartCard key={i} r={c.result} />)}
+      {made.length > 0 && <Outcome items={made} />}
       {m.status === 'awaiting_approval' && proposed.length > 0 && m.run_id && (
         <div className="rounded-xl ring-1 ring-subtle bg-surface p-2.5 space-y-2">
           <div className="text-2xs font-medium uppercase tracking-wider text-tertiary">

@@ -90,6 +90,8 @@ const nextConfig = {
       { source: '/dashboard/billing', destination: '/settings/plans', permanent: false },
       { source: '/dashboard/settings', destination: '/settings/branding', permanent: false },
       { source: '/dashboard/team', destination: '/settings/members', permanent: false },
+      // Ask AI was a second door to the Copilot; the Copilot is on every screen.
+      { source: '/ask', destination: '/home?copilot=1', permanent: false },
       { source: '/projects/board', destination: '/objects/issues?view=board', permanent: false },
     ];
   },
