@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { stripeClient } from '@/lib/billing/stripe';
+import { billingCompany } from '@/lib/billing/access';
+import { liveSubscription, planForPrice } from '@/lib/billing/plan';
+import { siteOrigin } from '@/lib/marketing/newsletter-links';
 
 // The ONE real checkout route. A second, MOCK route used to live at
 // /api/stripe/checkout: it never called Stripe, it just bounced the browser to
@@ -18,7 +21,7 @@ export async function POST(req: NextRequest) {
     }
 
     try {
-        const { companyId, priceId, companyName, plan, seats } = await req.json();
+        const { companyId, priceId, seats } = await req.json();
 
         if (!companyId || !priceId) {
             return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
@@ -46,14 +49,51 @@ export async function POST(req: NextRequest) {
             );
         }
 
+        const who = await billingCompany(req, companyId);
+        if ('error' in who) return NextResponse.json({ error: who.error }, { status: who.status });
+        const { company } = who;
+
+        // THE PRICE DECIDES THE PLAN. The browser used to send both, and the
+        // webhook believed the name — so paying for Team while saying
+        // "business" bought Business.
+        const plan = planForPrice(priceId);
+        if (!plan) return NextResponse.json({ error: 'That price is not one of this instance\u2019s plans.' }, { status: 400 });
+
         // Plans are PER SEAT, so quantity is the seat count, not 1. Hard-coding 1
         // billed a 30-person workspace the same as a solo one.
-        const quantity = Math.max(1, Math.min(Number(seats) || 1, 999));
+        const quantity = Math.max(1, Math.min(Math.floor(Number(seats)) || 1, 999));
 
-        const origin = process.env.NEXT_PUBLIC_APP_URL || req.nextUrl.origin;
+        const origin = siteOrigin();
+        const customer = company.stripe_customer_id || undefined;
+
+        // ALREADY SUBSCRIBED: change that subscription. A second checkout opens
+        // a second one, and Stripe goes on charging for both.
+        const existing = await liveSubscription(stripe, customer);
+        if (existing && customer) {
+            const back = `${origin}/settings/plans`;
+            const item = existing.items.data[0];
+            const portal = await stripe.billingPortal.sessions.create({
+                customer, return_url: back,
+                flow_data: {
+                    type: 'subscription_update_confirm',
+                    subscription_update_confirm: {
+                        subscription: existing.id,
+                        items: [{ id: item.id, price: priceId, quantity: Math.max(quantity, item.quantity || 1) }],
+                    },
+                    after_completion: { type: 'redirect', redirect: { return_url: `${back}?success=true` } },
+                },
+            }).catch((e: any) => {
+                // Plan switching is off in the Stripe portal settings. The plain
+                // portal still opens, and nobody is double-billed.
+                console.error('Portal plan change unavailable:', e?.message);
+                return stripe.billingPortal.sessions.create({ customer, return_url: back });
+            });
+            return NextResponse.json({ url: portal.url });
+        }
 
         const session = await stripe.checkout.sessions.create({
             payment_method_types: ['card'],
+            ...(customer ? { customer } : {}),
             line_items: [
                 {
                     price: priceId,
@@ -64,16 +104,10 @@ export async function POST(req: NextRequest) {
             ],
             mode: 'subscription',
             allow_promotion_codes: true,
-            success_url: `${origin}/settings/plans?success=true&plan=${encodeURIComponent(plan || '')}&session_id={CHECKOUT_SESSION_ID}`,
+            success_url: `${origin}/settings/plans?success=true&plan=${plan}&session_id={CHECKOUT_SESSION_ID}`,
             cancel_url: `${origin}/settings/plans?canceled=true`,
-            metadata: {
-                company_id: companyId,
-                company_name: companyName ?? '',
-                plan: plan ?? '',
-            },
-            subscription_data: {
-                metadata: { company_id: companyId, plan: plan ?? '' },
-            },
+            metadata: { company_id: company.id, company_name: company.name ?? '', plan },
+            subscription_data: { metadata: { company_id: company.id, plan } },
         });
 
         return NextResponse.json({ sessionId: session.id, url: session.url });

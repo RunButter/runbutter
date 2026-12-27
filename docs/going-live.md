@@ -142,12 +142,22 @@ dashboard edit.
 Stripe → Developers → Webhooks → Add endpoint:
 
 - **URL:** `$SITE/api/webhook/stripe`
-- **Event:** `checkout.session.completed`
+- **Events:** `checkout.session.completed`, `customer.subscription.updated`,
+  `customer.subscription.deleted`
+
+The first one upgrades. The other two are what moves a workspace to another plan,
+or back to Free, when somebody changes or cancels their subscription — without
+them a cancelled customer keeps the paid plan.
+
+Then Stripe → Settings → Billing → **Customer portal**: activate it, allow
+cancelling, and under "Customers can switch plans" add your Team and Business
+products. **Manage billing** on Settings → Plans opens that portal, and somebody
+who already pays changes plan there instead of opening a second subscription.
 
 Copy the **signing secret** (`whsec_…`) into `STRIPE_WEBHOOK_SECRET` and
 redeploy.
 
-This webhook is the only thing that upgrades a plan. With a placeholder secret,
+This webhook is the only thing that changes a plan. With a placeholder secret,
 the customer pays at Stripe, comes back to a success page, and nothing changes
 in the app — silently. The request is rejected as unsigned and there is nothing
 in the UI to notice.

@@ -7,9 +7,6 @@ import { useDialog } from '@/components/ui/Dialog';
 interface CheckoutButtonProps {
     companyId: string;
     priceId: string;
-    companyName: string;
-    /** Plan key, echoed back on the success URL and stored on the subscription. */
-    plan?: string;
     /** Seat count — plans are per seat, so this becomes the Stripe quantity. */
     seats?: number;
     text?: string;
@@ -19,8 +16,6 @@ interface CheckoutButtonProps {
 export default function CheckoutButton({
     companyId,
     priceId,
-    companyName,
-    plan,
     seats,
     text,
     variant = 'primary'
@@ -47,8 +42,6 @@ export default function CheckoutButton({
                 body: JSON.stringify({
                     companyId,
                     priceId,
-                    companyName,
-                    plan,
                     seats,
                 }),
             });
@@ -85,6 +78,33 @@ export default function CheckoutButton({
             ) : (
                 <><CreditCard className="w-4 h-4" /> {text || 'Upgrade'}</>
             )}
+        </button>
+    );
+}
+
+/** Stripe's own page: invoices, card, seats, cancel. */
+export function ManageBillingButton({ companyId }: { companyId: string }) {
+    const { notify } = useDialog();
+    const [loading, setLoading] = useState(false);
+    const open = async () => {
+        setLoading(true);
+        try {
+            const res = await fetch('/api/billing/portal', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ companyId }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!data.url) throw new Error(data.error || 'Could not open billing');
+            window.location.href = data.url;
+        } catch (e: any) {
+            notify(e.message);
+            setLoading(false);
+        }
+    };
+    return (
+        <button onClick={open} disabled={loading} className="btn-secondary h-8 px-3 text-xs inline-flex items-center gap-1.5">
+            {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CreditCard className="w-3.5 h-3.5" />} Manage billing
         </button>
     );
 }

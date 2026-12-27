@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { usePrivy } from '@privy-io/react-auth';
 import { Check, Sparkles, CheckCircle2, XCircle, ArrowRight } from 'lucide-react';
-import CheckoutButton from '@/components/CheckoutButton';
+import PageHeader from '@/components/dashboard/PageHeader';
+import CheckoutButton, { ManageBillingButton } from '@/components/CheckoutButton';
 import {
   PLANS, PLAN_ORDER, ALL_FEATURES, FEATURE_LABELS, formatLimit, normalizePlan, type SubscriptionPlan,
 } from '@/lib/plans';
@@ -64,13 +65,11 @@ function Plans() {
 
   return (
     <>
-      <header className="h-16 shrink-0 flex items-center gap-3 page-x">
-        <h1 className="text-md font-medium text-primary">Plans &amp; billing</h1>
-        <span className="text-3xs font-medium uppercase tracking-widest px-1.5 py-0.5 rounded bg-accent/10 text-accent capitalize">{current} plan</span>
-        {company && (
-          <span className="ml-auto text-xs text-secondary tabular-nums">{seats} {seats === 1 ? 'seat' : 'seats'}</span>
-        )}
-      </header>
+      <PageHeader title="Plans &amp; billing"
+        badge={<span className="h-5 px-1.5 inline-flex items-center rounded bg-surface-hover text-2xs text-secondary capitalize">{current} plan</span>}>
+        {company && <span className="text-xs text-secondary tabular-nums mr-1">{seats} {seats === 1 ? 'seat' : 'seats'}</span>}
+        {company && (current === 'team' || current === 'business') && <ManageBillingButton companyId={company.id} />}
+      </PageHeader>
 
       <div className="flex-1 overflow-auto page-pad">
         {loading ? (
@@ -162,8 +161,6 @@ function Plans() {
                         <CheckoutButton
                           companyId={company?.id || ''}
                           priceId={priceId}
-                          companyName={company?.name || 'Workspace'}
-                          plan={key}
                           seats={seats}
                           text={`Upgrade to ${p.name}`}
                           variant={popular ? 'primary' : 'dark'}
@@ -177,7 +174,7 @@ function Plans() {
               })}
             </div>
 
-            <p className="text-xs text-tertiary">Secure payments by Stripe · cancel anytime · prices in USD. Seats come from your workspace and can be changed at checkout.</p>
+            <p className="text-xs text-tertiary">Secure payments by Stripe · cancel anytime from Manage billing · prices in USD. Seats come from your workspace and can be changed at checkout.</p>
           </div>
         )}
       </div>
