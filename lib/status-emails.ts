@@ -7,6 +7,7 @@
 
 import { Resend } from 'resend';
 import { createAdminClient } from '@/lib/supabase';
+import { escapeHtml as esc, safeColor } from '@/lib/security/html';
 
 interface TemplateCtx {
     name: string;
@@ -95,7 +96,11 @@ export async function sendStatusEmail(
         company: company?.name || 'the company',
         color: company?.brand_color || '#4653CE',
     };
-    const { subject, heading, body } = template(ctx);
+    // The subject is plain text; everything in the HTML is escaped, because a
+    // candidate's name is whatever the public form was sent.
+    const { subject } = template(ctx);
+    const safe: TemplateCtx = { name: esc(ctx.name), position: esc(ctx.position), company: esc(ctx.company), color: safeColor(ctx.color) };
+    const { heading, body } = template(safe);
 
     const resend = new Resend(process.env.RESEND_API_KEY);
     const { error } = await resend.emails.send({
@@ -105,12 +110,12 @@ export async function sendStatusEmail(
         html: `
             <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #333;">
                 <div style="text-align: center; margin-bottom: 24px;">
-                    <h1 style="color: ${ctx.color};">${heading}</h1>
+                    <h1 style="color: ${safe.color};">${heading}</h1>
                 </div>
-                <p>Hi ${ctx.name},</p>
+                <p>Hi ${safe.name},</p>
                 <p style="line-height: 1.6;">${body}</p>
                 <p style="margin-top: 24px;">If you have any questions, just reply to this email.</p>
-                <p>Best regards,<br/>The ${ctx.company} Hiring Team</p>
+                <p>Best regards,<br/>The ${safe.company} Hiring Team</p>
                 <hr style="border: 0; border-top: 1px solid #E5E7EB; margin: 24px 0;" />
                 <p style="font-size: 12px; color: #6B7280; text-align: center;">Powered by runbutter.app</p>
             </div>

@@ -17,6 +17,7 @@ import { runSpec } from '@/lib/insights/run';
 import { validateIban } from '@/lib/finance/iban';
 import { parseReceiptText, suggestCategory } from '@/lib/finance/receipt-parse';
 import { isSafeOutboundUrl } from '@/lib/security/http';
+import { postOutbound } from '@/lib/security/outbound';
 import { geocode, LeadSearchError } from '@/lib/leads/osm';
 import '@/lib/leads/overture-server';
 import { searchFree } from '@/lib/leads/free';
@@ -1555,7 +1556,7 @@ export async function callTool(ctx: ToolCtx, name: string, args: any): Promise<a
 
       let code = 0, ok = false, detail = '';
       try {
-        const r = await fetch(conn.url, { method: 'POST', headers, body, signal: AbortSignal.timeout(10_000) });
+        const r = await postOutbound(conn.url, { headers, body, timeoutMs: 10_000 });
         code = r.status; ok = r.ok;
         detail = `Agent POST ${r.status} · ${conn.label || conn.kind}`;
       } catch (e: any) {

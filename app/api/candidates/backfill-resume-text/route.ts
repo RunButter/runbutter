@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createAdminClient } from '@/lib/supabase';
+import { createAdminClient, STORAGE_BUCKETS } from '@/lib/supabase';
+import { cvPath } from '@/lib/hr/applicant';
 import { extractResume } from '@/lib/extract-text';
 
 export const runtime = 'nodejs';
@@ -48,13 +49,14 @@ export async function POST(req: NextRequest) {
 
   for (const row of rows ?? []) {
     try {
-      const fileRes = await fetch(row.cv_url as string);
-      if (!fileRes.ok) {
+      const path = cvPath(row.cv_url as string, row.id);
+      const dl = path ? await admin.storage.from(STORAGE_BUCKETS.CV).download(path) : null;
+      if (!path || !dl?.data) {
         failed++;
         continue;
       }
-      const buffer = Buffer.from(await fileRes.arrayBuffer());
-      const fileName = (row.cv_url as string).split('?')[0].split('/').pop() || 'cv';
+      const buffer = Buffer.from(await dl.data.arrayBuffer());
+      const fileName = path.split('/').pop() || 'cv';
       const { text, phone } = await extractResume(buffer, fileName);
 
       const update: Record<string, unknown> = {

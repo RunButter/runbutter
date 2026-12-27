@@ -1,11 +1,17 @@
 import { NextResponse } from 'next/server';
 import { Resend } from 'resend';
 import { createAdminClient } from '@/lib/supabase';
+import { escapeHtml as esc } from '@/lib/security/html';
+import { rateLimit, clientIp, tooMany, readJsonCapped } from '@/lib/security/http';
 
 export async function POST(req: Request) {
+    const rl = rateLimit(`contact:${clientIp(req)}`, 5);
+    if (!rl.ok) return tooMany(rl.retryAfterS);
+    const body = await readJsonCapped(req, 20_000);
+    if (!body.ok) return NextResponse.json({ error: body.error }, { status: body.status });
     try {
         const supabase = createAdminClient();
-        const { name, email, subject, message } = await req.json();
+        const { name, email, subject, message } = body.data;
 
         if (!name || !email || !message) {
             return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
@@ -30,11 +36,11 @@ export async function POST(req: Request) {
                 html: `
                     <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #eee; border-radius: 12px;">
                         <h2 style="color: #4653CE;">New Contact Form Submission</h2>
-                        <p><strong>Name:</strong> ${name}</p>
-                        <p><strong>Email:</strong> ${email}</p>
-                        <p><strong>Subject:</strong> ${subject || 'N/A'}</p>
+                        <p><strong>Name:</strong> ${esc(name)}</p>
+                        <p><strong>Email:</strong> ${esc(email)}</p>
+                        <p><strong>Subject:</strong> ${esc(subject || 'N/A')}</p>
                         <hr style="border: 0; border-top: 1px solid #eee; margin: 20px 0;" />
-                        <p style="white-space: pre-wrap;">${message}</p>
+                        <p style="white-space: pre-wrap;">${esc(message)}</p>
                     </div>
                 `
             });

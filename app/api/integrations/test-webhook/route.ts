@@ -3,6 +3,7 @@ import { createAdminClient } from '@/lib/supabase';
 import { signWebhook } from '@/lib/automations/dispatcher';
 import { authorizePrivy } from '@/lib/auth/privy-verify';
 import { isSafeOutboundUrl } from '@/lib/security/http';
+import { postOutbound } from '@/lib/security/outbound';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -42,7 +43,7 @@ export async function POST(req: Request) {
 
   let code = 0, ok = false, detail = '';
   try {
-    const r = await fetch(conn.url, { method: 'POST', headers, body });
+    const r = await postOutbound(conn.url, { headers, body });
     code = r.status; ok = r.ok; detail = `Test POST ${r.status}`;
   } catch (e: any) {
     detail = `Test POST failed: ${e?.message || 'network error'}`;

@@ -8,6 +8,7 @@
 // or slow webhook can't be allowed to break an application or a status update.
 
 import { createAdminClient } from '@/lib/supabase';
+import { postOutbound } from '@/lib/security/outbound';
 
 export type WebhookEvent = 'application.created' | 'candidate.stage_changed' | 'candidate.hired';
 
@@ -65,21 +66,16 @@ function bodyFor(type: string, event: WebhookEvent, p: WebhookPayload): Record<s
 
 /** POST to a single URL with a hard timeout. Returns true on a 2xx response. */
 export async function deliverWebhook(type: string, url: string, event: WebhookEvent, payload: WebhookPayload): Promise<boolean> {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), DELIVERY_TIMEOUT_MS);
     try {
-        const res = await fetch(url, {
-            method: 'POST',
+        const res = await postOutbound(url, {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(bodyFor(type, event, payload)),
-            signal: controller.signal,
+            timeoutMs: DELIVERY_TIMEOUT_MS,
         });
         return res.ok;
     } catch (err) {
-        console.error('Webhook delivery failed:', url, err);
+        console.error('Webhook delivery failed:', err);
         return false;
-    } finally {
-        clearTimeout(timer);
     }
 }
 

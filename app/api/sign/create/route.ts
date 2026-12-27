@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Resend } from 'resend';
 import { createAdminClient } from '@/lib/supabase';
+import { escapeHtml as esc } from '@/lib/security/html';
+import { siteOrigin } from '@/lib/marketing/newsletter-links';
 import { checkFeature, checkLimit, limitDeniedBody, planDeniedBody } from '@/lib/plans-server';
 import { verifyPrivyToken } from '@/lib/auth/privy-verify';
 import { rateLimit, clientIp, tooMany } from '@/lib/security/http';
@@ -77,9 +79,9 @@ export async function POST(req: NextRequest) {
   }
 
   // Email each signer their link.
-  const origin = req.headers.get('x-forwarded-host')
-    ? `${req.headers.get('x-forwarded-proto') || 'https'}://${req.headers.get('x-forwarded-host')}`
-    : (process.env.NEXT_PUBLIC_APP_URL || 'https://runbutter.app');
+  // From configuration, never the request: a forged X-Forwarded-Host used to
+  // decide where the "Review & sign" button in a real email pointed.
+  const origin = siteOrigin();
 
   let emailed = 0;
   if (process.env.RESEND_API_KEY) {
@@ -92,8 +94,8 @@ export async function POST(req: NextRequest) {
         subject: `Signature requested: ${title} — ${ws.name}`,
         html: `
           <div style="font-family:sans-serif;max-width:600px;margin:0 auto;color:#333;padding:20px;">
-            <h2 style="color:#111;">${ws.name} would like your signature</h2>
-            <p style="line-height:1.6;">You've been asked to review and sign <b>${title}</b>.</p>
+            <h2 style="color:#111;">${esc(ws.name)} would like your signature</h2>
+            <p style="line-height:1.6;">You've been asked to review and sign <b>${esc(title)}</b>.</p>
             <div style="text-align:center;margin:28px 0;">
               <a href="${link}" style="background:#4653CE;color:#fff;padding:12px 28px;text-decoration:none;border-radius:8px;font-weight:600;display:inline-block;">Review &amp; sign</a>
             </div>

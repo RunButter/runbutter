@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { authorizePrivy } from '@/lib/auth/privy-verify';
 import { Resend } from 'resend';
 import { createAdminClient } from '@/lib/supabase';
+import { safeColor } from '@/lib/security/html';
 import { renderTemplate } from '@/lib/render-template';
 
 export const runtime = 'nodejs';
@@ -61,7 +62,7 @@ export async function POST(req: Request) {
         };
         const finalSubject = renderTemplate(subject, vars);
         const finalBodyText = renderTemplate(body, vars);
-        const color = company?.brand_color || '#4653CE';
+        const color = safeColor(company?.brand_color);
 
         if (!process.env.RESEND_API_KEY) {
             return NextResponse.json({ ok: true, skipped: true, reason: 'no_api_key' });

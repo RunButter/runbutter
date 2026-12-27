@@ -26,3 +26,14 @@ export function fmtDay(v: string | number | Date | null | undefined): string {
     day: 'numeric', month: 'short', year: 'numeric', ...(dateOnly ? { timeZone: 'UTC' } : {}),
   });
 }
+
+/**
+ * An href that came from somebody else. A public form can carry
+ * `javascript:…` in a "LinkedIn" field, and React renders it as a working link
+ * — one click by the person reviewing it runs a stranger's script in their
+ * session. Only http(s) survives; anything else is no link at all.
+ */
+export function safeHref(v: string | null | undefined): string | undefined {
+  const s = String(v ?? '').trim();
+  return /^https?:\/\/[^\s]+$/i.test(s) ? s : undefined;
+}

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Resend } from 'resend';
 import { createAdminClient } from '@/lib/supabase';
+import { escapeHtml as esc } from '@/lib/security/html';
 import { rateLimit, clientIp, tooMany } from '@/lib/security/http';
 import { stampCertificate, type StampSigner } from '@/lib/sign/stamp';
 
@@ -71,7 +72,7 @@ export async function POST(req: NextRequest) {
         html: `
           <div style="font-family:sans-serif;max-width:600px;margin:0 auto;color:#333;padding:20px;">
             <h2 style="color:#111;">All parties have signed</h2>
-            <p style="line-height:1.6;"><b>${res.title}</b> is fully signed. The completed PDF, including the signature certificate, is attached.</p>
+            <p style="line-height:1.6;"><b>${esc(res.title)}</b> is fully signed. The completed PDF, including the signature certificate, is attached.</p>
             <p style="font-size:12px;color:#6B7280;">Document fingerprint (SHA-256): <span style="word-break:break-all;font-family:monospace;">${sha256}</span></p>
           </div>`,
         attachments: [{ filename: `${res.title.replace(/[^a-z0-9]/gi, '_')}-signed.pdf`, content: Buffer.from(bytes) }],

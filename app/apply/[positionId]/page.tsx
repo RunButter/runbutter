@@ -183,16 +183,19 @@ export default function ApplyPage({ params }: { params: { positionId: string } }
       }
 
       // Attach the CV url (gated by the access_token we just received).
-      await supabase.rpc('set_candidate_cv', {
+      const { data: attached, error: cvError } = await supabase.rpc('set_candidate_cv', {
         p_candidate_id: candidate.id, p_access_token: candidate.access_token, p_cv_url: cvUrl,
       });
+      // The application itself is saved; say so in the log rather than telling
+      // the applicant to start over and creating a duplicate.
+      if (cvError || !attached) console.error('CV was uploaded but not attached:', cvError);
 
       // Extract resume text for zero-cost FTS search (fire-and-forget —
       // must never block or fail the candidate's application).
       fetch('/api/candidates/parse-cv', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ candidateId: candidate.id, cvUrl }),
+        body: JSON.stringify({ candidateId: candidate.id, accessToken: candidate.access_token }),
       }).catch(console.error);
 
       // Notify the company's webhook integrations (Slack/Discord/Zapier/…),
@@ -200,7 +203,7 @@ export default function ApplyPage({ params }: { params: { positionId: string } }
       fetch('/api/webhooks/applicant', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ candidateId: candidate.id }),
+        body: JSON.stringify({ candidateId: candidate.id, accessToken: candidate.access_token }),
       }).catch(console.error);
 
       setSuccess(true);
@@ -208,17 +211,10 @@ export default function ApplyPage({ params }: { params: { positionId: string } }
       setAccessToken(candidate.access_token);
 
       // Trigger Welcome Email (non-blocking)
-      const assessmentLink = `${window.location.origin}/apply/${params.positionId}/assessment?candidateId=${candidate.id}&token=${candidate.access_token}`;
       fetch('/api/email/candidate-welcome', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email: formData.email,
-          name: formData.fullName,
-          position: positionInfo?.title,
-          company: positionInfo?.companyName,
-          assessmentLink
-        })
+        body: JSON.stringify({ candidateId: candidate.id, accessToken: candidate.access_token }),
       }).catch(console.error);
 
     } catch (err: unknown) {

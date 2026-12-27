@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { escapeHtml as esc } from '@/lib/security/html';
 import { Resend } from 'resend';
 import { createAdminClient } from '@/lib/supabase';
 import { buildReport, periodFor } from '@/lib/reports/build';
@@ -64,8 +65,8 @@ export async function POST(req: NextRequest) {
         subject: `${period} report — ${s.workspace_name} (${label})`,
         html: `
           <div style="font-family: sans-serif; max-width:600px; margin:0 auto; color:#333; padding:20px;">
-            <h2 style="color:#111; font-size:20px;">${s.name}</h2>
-            <p style="line-height:1.6;">Your ${period.toLowerCase()} report for <b>${s.workspace_name}</b> is attached as a PDF.</p>
+            <h2 style="color:#111; font-size:20px;">${esc(s.name)}</h2>
+            <p style="line-height:1.6;">Your ${period.toLowerCase()} report for <b>${esc(s.workspace_name)}</b> is attached as a PDF.</p>
             <p style="line-height:1.6; color:#6B7280; font-size:13px;">
               Covering ${from.toLocaleDateString('en-GB')} – ${to.toLocaleDateString('en-GB')}.
             </p>

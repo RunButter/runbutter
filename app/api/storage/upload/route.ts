@@ -60,8 +60,9 @@ export async function POST(req: Request) {
 
   // Membership check — a signed-in user may only write into their own workspace.
   const { error: memErr } = await admin.rpc('get_workspace_branding', { p_privy: privyUserId, p_workspace: workspaceId });
-  if (memErr && /NOT_A_MEMBER/.test(memErr.message)) {
-    return NextResponse.json({ error: 'Not a member of this workspace' }, { status: 403 });
+  if (memErr) {
+    const denied = /NOT_A_MEMBER/.test(memErr.message);
+    return NextResponse.json({ error: denied ? 'Not a member of this workspace' : 'Could not check your workspace. Try again.' }, { status: denied ? 403 : 503 });
   }
 
   try { await ensureBucket(admin); } catch { /* fall through — upload reports the real problem */ }

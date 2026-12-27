@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase';
+import { authorizePrivy } from '@/lib/auth/privy-verify';
 import { deliverWebhook } from '@/lib/webhooks';
 
 export const runtime = 'nodejs';
@@ -19,12 +20,16 @@ export async function POST(req: Request) {
             return NextResponse.json({ error: 'privyUserId and url are required' }, { status: 400 });
         }
 
+        const auth = await authorizePrivy(req, privyUserId);
+        if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status || 401 });
+
         // Only real company users may use the server to send a test.
         const admin = createAdminClient();
         const { data: perm } = await admin
             .from('company_users')
             .select('id')
             .eq('privy_user_id', privyUserId)
+            .limit(1)
             .maybeSingle();
         if (!perm) return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
 

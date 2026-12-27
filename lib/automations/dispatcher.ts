@@ -1,5 +1,6 @@
 import { createHmac } from 'crypto';
 import { isSafeOutboundUrl } from '@/lib/security/http';
+import { postOutbound } from '@/lib/security/outbound';
 import { openSecret } from '@/lib/crypto/secrets';
 import { callAI, defaultModel, type AIProvider } from '@/lib/ai/providers';
 import { recordAIUsage } from '@/lib/ai/usage';
@@ -208,7 +209,7 @@ async function runAction(admin: any, ev: any, rule: any, action: any, isTest: bo
       if (secret) headers['X-RunButter-Signature'] = signWebhook(secret, body);
       let code = 0, ok = false, detail = '';
       try {
-        const r = await fetch(url, { method: 'POST', headers, body, signal: AbortSignal.timeout(15_000) });
+        const r = await postOutbound(url, { headers, body });
         code = r.status; ok = r.ok; detail = `Sent to ${label || url.slice(0, 36)} · ${r.status}`;
       } catch (e: any) { detail = `Could not reach ${label || 'the connection'} · ${e?.message || 'network'}`; }
       await admin.rpc('log_webhook_delivery', { p_workspace: ev.workspace_id, p_connection: connId, p_automation: rule.id, p_url: url, p_status: ok ? 'ok' : 'failed', p_code: code || null, p_attempts: ev.attempts, p_detail: detail });

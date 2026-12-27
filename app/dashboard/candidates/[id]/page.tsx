@@ -18,6 +18,7 @@ const Radar = dynamic(() => import('@/components/charts/Charts').then((m) => m.R
 const TeamFitModal = dynamic(() => import('./TeamFitModal'), { ssr: false });
 import CandidateMessageModal from './CandidateMessageModal';
 import { rpc } from '@/lib/rpc';
+import { safeHref } from '@/lib/utils';
 import { getWorkspace } from '@/lib/crm/data';
 import { useChartTokens } from '@/lib/chart-tokens';
 import { useDialog } from '@/components/ui/Dialog';
@@ -577,12 +578,12 @@ export default function CandidateDetailPage({ params }: { params: { id: string }
                                     </div>
                                     <div className="flex items-center gap-3 text-secondary bg-surface-sunken p-3 rounded-lg border border-subtle">
                                         <Linkedin className="w-5 h-5 text-[#0077b5]" />
-                                        {candidate.linkedin_url ? (
-                                            <a href={candidate.linkedin_url} target="_blank" className="text-accent hover:underline font-medium">
+                                        {safeHref(candidate.linkedin_url) ? (
+                                            <a href={safeHref(candidate.linkedin_url)} rel="noopener noreferrer" target="_blank" className="text-accent hover:underline font-medium">
                                                 View LinkedIn Profile
                                             </a>
                                         ) : (
-                                            <span className="text-tertiary">Not provided</span>
+                                            <span className="text-tertiary break-all">{candidate.linkedin_url || 'Not provided'}</span>
                                         )}
                                     </div>
                                 </div>
@@ -612,16 +613,16 @@ export default function CandidateDetailPage({ params }: { params: { id: string }
                                     <FileText className="w-5 h-5 text-accent" />
                                     Resume & Documents
                                 </h3>
-                                {candidate.cv_url && (
+                                {safeHref(candidate.cv_url) && (
                                     <div className="flex gap-2">
-                                        <a href={candidate.cv_url} target="_blank" className="btn-secondary py-1.5 px-4 text-xs font-semibold flex items-center gap-2">
+                                        <a href={safeHref(candidate.cv_url)} rel="noopener noreferrer" target="_blank" className="btn-secondary py-1.5 px-4 text-xs font-semibold flex items-center gap-2">
                                             Open External <ChevronRight className="w-4 h-4" />
                                         </a>
                                     </div>
                                 )}
                             </div>
                             <div className="bg-surface min-h-[600px] flex flex-col">
-                                {candidate.cv_url ? (
+                                {safeHref(candidate.cv_url) ? (
                                     <div className="flex-1 flex flex-col">
                                         <div className="p-4 bg-surface-sunken/50 border-b flex justify-between items-center">
                                             <p className="text-xs font-semibold text-secondary uppercase tracking-widest">Interactive Preview</p>

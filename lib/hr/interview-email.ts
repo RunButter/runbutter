@@ -3,6 +3,7 @@
 // self-host setups without email still schedule fine.
 
 import { Resend } from 'resend';
+import { escapeHtml as esc, safeColor } from '@/lib/security/html';
 
 export type InterviewEmailKind = 'scheduled' | 'updated' | 'cancelled';
 
@@ -40,7 +41,7 @@ export async function sendInterviewEmail(a: Args): Promise<InterviewEmailResult>
   if (!a.to) return { ok: true, skipped: true, reason: 'no_email' };
 
   const first = (a.candidateName || 'there').split(' ')[0];
-  const color = a.color || '#4653CE';
+  const color = safeColor(a.color);
   const when = fmtWhen(a.whenISO);
   const role = a.position || 'the role';
 
@@ -48,17 +49,17 @@ export async function sendInterviewEmail(a: Args): Promise<InterviewEmailResult>
     scheduled: {
       subject: `Interview scheduled — ${role} at ${a.company}`,
       heading: 'Your interview is scheduled',
-      intro: `Great news — the team at <strong>${a.company}</strong> has scheduled your interview for the <strong>${role}</strong> role.`,
+      intro: `Great news — the team at <strong>${esc(a.company)}</strong> has scheduled your interview for the <strong>${esc(role)}</strong> role.`,
     },
     updated: {
       subject: `Interview rescheduled — ${role} at ${a.company}`,
       heading: 'Your interview time has changed',
-      intro: `Your interview with <strong>${a.company}</strong> for the <strong>${role}</strong> role has been rescheduled. Here are the updated details.`,
+      intro: `Your interview with <strong>${esc(a.company)}</strong> for the <strong>${esc(role)}</strong> role has been rescheduled. Here are the updated details.`,
     },
     cancelled: {
       subject: `Interview cancelled — ${role} at ${a.company}`,
       heading: 'Your interview has been cancelled',
-      intro: `Your interview with <strong>${a.company}</strong> for the <strong>${role}</strong> role has been cancelled. We'll be in touch if there's a new time to propose.`,
+      intro: `Your interview with <strong>${esc(a.company)}</strong> for the <strong>${esc(role)}</strong> role has been cancelled. We'll be in touch if there's a new time to propose.`,
     },
   };
   const { subject, heading, intro } = copy[a.kind];
@@ -77,8 +78,8 @@ export async function sendInterviewEmail(a: Args): Promise<InterviewEmailResult>
   const meetButton =
     a.meetLink && a.kind !== 'cancelled'
       ? `<div style="text-align:center; margin:24px 0;">
-           <a href="${a.meetLink}" style="display:inline-block; background:${color}; color:#fff; text-decoration:none; padding:12px 28px; border-radius:8px; font-weight:600;">Join Google Meet</a>
-           <p style="font-size:12px; color:#9CA3AF; margin-top:10px;">or copy this link: ${a.meetLink}</p>
+           <a href="${esc(a.meetLink)}" style="display:inline-block; background:${color}; color:#fff; text-decoration:none; padding:12px 28px; border-radius:8px; font-weight:600;">Join Google Meet</a>
+           <p style="font-size:12px; color:#9CA3AF; margin-top:10px;">or copy this link: ${esc(a.meetLink)}</p>
          </div>`
       : a.kind !== 'cancelled'
         ? `<p style="line-height:1.6;">The interviewer will share the meeting link with you separately.</p>`
@@ -92,12 +93,12 @@ export async function sendInterviewEmail(a: Args): Promise<InterviewEmailResult>
     html: `
       <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #333;">
         <div style="text-align:center; margin-bottom:8px;"><h1 style="color:${color}; font-size:22px;">${heading}</h1></div>
-        <p>Hi ${first},</p>
+        <p>Hi ${esc(first)},</p>
         <p style="line-height:1.6;">${intro}</p>
         ${detailRows}
         ${meetButton}
         <p style="margin-top:24px;">If you have any questions, just reply to this email.</p>
-        <p>Best regards,<br/>The ${a.company} Hiring Team</p>
+        <p>Best regards,<br/>The ${esc(a.company)} Hiring Team</p>
         <hr style="border:0; border-top:1px solid #E5E7EB; margin:24px 0;" />
         <p style="font-size:12px; color:#6B7280; text-align:center;">Powered by runbutter.app</p>
       </div>`,
